@@ -4,118 +4,61 @@ import { Suspense, useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 
-type Status = "loading" | "sign-in" | "connecting" | "success" | "error";
-
-function ExtensionAuthContent() {
-  const { data: session, status: sessionStatus } = useSession();
-  const searchParams = useSearchParams();
-  const extId = searchParams.get("ext_id");
-  const [status, setStatus] = useState<Status>("loading");
+function ConnectExtension() {
+  const { status } = useSession();
+  const connection = useSearchParams().get("connect");
+  const [result, setResult] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (sessionStatus === "loading") return;
+    if (!connection || status !== "authenticated") return;
 
-    if (!session?.user) {
-      setStatus("sign-in");
-      return;
+    function receive(event: MessageEvent) {
+      if (event.source !== window || event.origin !== location.origin ||
+          event.data?.type !== "LEETCODEAGAIN_RESULT" || event.data.connect !== connection) return;
+      clearTimeout(timeout);
+      if (event.data.ok) {
+        setResult("Connected. You can return to LeetCode.");
+        window.setTimeout(() => window.close(), 1400);
+      } else {
+        setError(event.data.error || "Reopen the extension and click Sign in again.");
+      }
     }
 
-    if (!extId) {
-      setError("Missing extension ID. Please open this page from the extension.");
-      setStatus("error");
-      return;
-    }
+    const timeout = window.setTimeout(() => {
+      setError("The extension did not respond. Reload it in Extensions and start sign-in again.");
+    }, 20000);
+    window.addEventListener("message", receive);
+    // The isolated extension script handles the session. The page receives
+    // a completion status only, never the extension credential.
+    window.postMessage({ type: "LEETCODEAGAIN_CONNECT", connect: connection }, location.origin);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener("message", receive);
+    };
+  }, [connection, status]);
 
-    setStatus("connecting");
-
-    fetch("/api/extension/auth-session", { method: "POST" })
-      .then((r) => r.json())
-      .then(({ apiKey, userId, error: err }) => {
-        if (err || !apiKey) {
-          setError(err ?? "Failed to create API key");
-          setStatus("error");
-          return;
-        }
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const chr = (window as any).chrome as {
-          runtime?: { sendMessage: (...args: unknown[]) => void; lastError?: { message: string } };
-        } | undefined;
-
-        if (!chr?.runtime?.sendMessage) {
-          setError("Chrome extension API not available. Make sure you opened this page from the extension.");
-          setStatus("error");
-          return;
-        }
-
-        const runtime = chr.runtime;
-        runtime.sendMessage(extId, { type: "AUTH_SUCCESS", apiKey, userId }, () => {
-          if (runtime.lastError) {
-            setError(`Could not reach extension: ${runtime.lastError.message}. Reload the extension and try again.`);
-            setStatus("error");
-            return;
-          }
-          setStatus("success");
-          setTimeout(() => window.close(), 1500);
-        });
-      })
-      .catch(() => {
-        setError("Network error — please try again.");
-        setStatus("error");
-      });
-  }, [session, sessionStatus, extId]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-6 px-4 text-center">
-        <div className="text-3xl">🚀</div>
-        <h1 className="text-xl font-bold">LeetTracker02</h1>
-
-        {status === "loading" && (
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        )}
-
-        {status === "sign-in" && (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Sign in to connect the extension to your account.
-            </p>
-            <button
-              onClick={() => signIn("github")}
-              className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-            >
-              Sign in with GitHub
-            </button>
-          </>
-        )}
-
-        {status === "connecting" && (
-          <p className="text-sm text-muted-foreground">Connecting to extension…</p>
-        )}
-
-        {status === "success" && (
-          <p className="text-sm text-green-600 font-medium">
-            ✓ Extension connected! This tab will close automatically.
-          </p>
-        )}
-
-        {status === "error" && (
-          <p className="text-sm text-destructive">{error}</p>
-        )}
-      </div>
-    </div>
+  if (!connection) return (
+    <p>Install the <a className="underline" href="https://github.com/froster02/LeetcodeAgain/releases/latest/download/LeetcodeAgain-Chrome.zip">latest extension</a> and start sign-in from its toolbar icon.</p>
   );
+  if (error) return <p role="alert">{error}</p>;
+  if (status === "unauthenticated") return (
+    <>
+      <p>Connect this browser to your dashboard. GitHub repository access enables solution backups.</p>
+      <button className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground"
+        onClick={() => signIn("github", { redirectTo: window.location.href })}>
+        Sign in with GitHub
+      </button>
+    </>
+  );
+  return <p role="status">{result || "Connecting your extension…"}</p>;
 }
 
 export default function ExtensionAuthPage() {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    }>
-      <ExtensionAuthContent />
-    </Suspense>
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col items-center justify-center gap-5 px-4 text-center">
+      <h1 className="text-2xl font-bold">LeetcodeAgain</h1>
+      <Suspense fallback={<p>Connecting…</p>}><ConnectExtension /></Suspense>
+    </main>
   );
 }

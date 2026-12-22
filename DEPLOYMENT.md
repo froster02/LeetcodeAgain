@@ -1,4 +1,4 @@
-# LeetTracker02 — Deployment Guide
+# LeetcodeAgain — Deployment Guide
 
 ## 1. Database Setup (Neon recommended)
 
@@ -20,7 +20,7 @@ npx prisma generate
 
 Notes:
 - The app requests `read:user user:email repo` scope. `repo` is what lets it create the user's `leettracker02` repo and commit accepted solutions to it.
-- The extension needs **no OAuth config** — it authenticates through a webapp tab (`/auth/extension`) and receives an API key via `externally_connectable` messaging.
+- The extension needs **no OAuth config** — it authenticates through a webapp tab (`/auth/extension`) and pairs the dashboard with the browser through a one-time request.
 
 ## 3. Vercel Deployment
 
@@ -39,7 +39,7 @@ DATABASE_URL=your-postgres-pooler-url
 ### Custom Domain
 1. Add domain in Vercel project settings
 2. Update GitHub OAuth App homepage + callback URLs
-3. Rebuild the extension with `PROD_API_BASE=https://your-domain` and update `manifest.json` → `externally_connectable.matches`
+3. Rebuild the extension with `PROD_API_BASE=https://your-domain`
 
 ## 4. Extension Setup
 
@@ -54,14 +54,14 @@ PROD_API_BASE=https://your-domain.vercel.app node scripts/build.js --prod
 ```
 
 ### Chrome Web Store
-1. `npm run zip` → upload `leettracker02.zip` at the [Developer Dashboard](https://chrome.google.com/webstore/devconsole/)
+1. `npm run zip` → upload `LeetcodeAgain-Chrome.zip` at the [Developer Dashboard](https://chrome.google.com/webstore/devconsole/)
 2. Fill in listing, submit for review
 
 ## 5. Post-Deployment Checklist
 
 - [ ] `prisma db push` applied against production DB
 - [ ] GitHub sign-in works on dashboard (`/auth/signin`)
-- [ ] Extension popup sign-in opens `/auth/extension`, connects, popup shows "Signed in"
+- [ ] Extension popup sign-in opens `/auth/extension`, connects, popup shows "Tracking enabled"
 - [ ] Submit a LeetCode problem → appears in dashboard History
 - [ ] Accepted solution committed to `github.com/<you>/leettracker02`
 - [ ] Stats/heatmap/streaks update
@@ -84,7 +84,7 @@ For 100K+ users:
 
 ### Extension won't sign in
 - Reload the extension after any rebuild (`chrome://extensions`)
-- `manifest.json` → `externally_connectable.matches` must include your webapp origin
+- Check the app origin in the generated manifest and refresh the LeetCode tab.
 - Check the service worker console (extensions page → "service worker") for errors
 
 ### Submissions not appearing
@@ -104,3 +104,8 @@ For 100K+ users:
 
 ### Database connection errors
 - Use the pooled connection string for serverless; `DIRECT_URL` only for `db push`
+
+
+### Hosted domain change
+
+The existing GitHub OAuth registration uses the original callback. Keep both Vercel domains attached. Production uses `AUTH_URL=https://leetcodeagain.vercel.app` and `AUTH_REDIRECT_PROXY_URL=https://lctracker-webapp.vercel.app/api/auth`. The old host forwards the callback to the new app, where Auth.js validates it. For a fresh deployment register the new callback directly and leave the proxy variable unset.

@@ -1,11 +1,31 @@
-import { API_BASE } from "../config/env.js";
-import { ensureAuth } from "./auth.js";
-import { notify, ACTIONS } from "../shared/messaging.js";
-import { setAuth, setLastSync } from "../shared/storage.js";
-import { HISTORY_BATCH_SIZE, HISTORY_PAGE_DELAY_MS, HISTORY_PAGE_SIZE } from "../config/constants.js";
+import { ensureAuth, invalidateIfCurrent } from "./auth.js";
+import { getAuth } from "../shared/storage.js";
+import { apiPost } from "../shared/api-client.js";
+import { HISTORY_BATCH_SIZE, HISTORY_PAGE_DELAY_MS, HISTORY_PAGE_SIZE, STORAGE_KEYS } from "../config/constants.js";
 
-function reportProgress(phase, extra = {}) {
-  notify({ action: ACTIONS.SYNC_PROGRESS, phase, ...extra });
+let running = false;
+
+export async function startHistorySync(startDate, endDate) {
+  if (running) throw new Error("History sync is already running.");
+  running = true;
+  try {
+    const auth = await getAuth();
+    if (!auth.apiKey) throw new Error("Connect your GitHub account first.");
+    const tabs = await chrome.tabs.query({ url: "https://leetcode.com/*" });
+    const tab = tabs.find(t => t.active && !t.discarded) ?? tabs.find(t => !t.discarded);
+    if (!tab) throw new Error("Open leetcode.com, sign in there, then retry.");
+    const report = (phase, data = {}) => chrome.storage.local.set({
+      [STORAGE_KEYS.SYNC]: { phase, userId: auth.userId, updatedAt: Date.now(), ...data },
+    });
+    await report("reading");
+    syncHistory(tab.id, startDate, endDate, auth.userId, report)
+      .catch(error => report("error", { error: error.message }))
+      .finally(() => { running = false; });
+    return { ok: true };
+  } catch (error) {
+    running = false;
+    throw error;
+  }
 }
 
 // Runs inside the LeetCode page context via chrome.scripting.executeScript —
@@ -22,11 +42,11 @@ function collectSubmissions(start, end, pageSize, pageDelayMs) {
     const csrfToken = getCsrfToken();
     const headers = csrfToken ? { "x-csrftoken": csrfToken } : {};
 
-    let diffMap = {};
+    const diffMap = {};
     try {
       const resp = await fetch("https://leetcode.com/api/problems/algorithms/", {
         headers,
-        credentials: "include",
+        credentials: "include", signal: AbortSignal.timeout(15000),
       });
       const json = await resp.json();
       json.stat_status_pairs.forEach((p) => {
@@ -35,7 +55,7 @@ function collectSubmissions(start, end, pageSize, pageDelayMs) {
         diffMap[slug] = level === 1 ? "Easy" : level === 2 ? "Medium" : "Hard";
       });
     } catch (e) {
-      return { error: "Failed to fetch difficulty map. Are you logged into LeetCode?" };
+      // Metadata is optional. The submissions endpoint checks the LeetCode session.
     }
 
     let offset = 0;
@@ -44,13 +64,20 @@ function collectSubmissions(start, end, pageSize, pageDelayMs) {
     while (true) {
       const response = await fetch(`https://leetcode.com/api/submissions/?offset=${offset}&limit=${pageSize}`, {
         headers,
-        credentials: "include",
+        credentials: "include", signal: AbortSignal.timeout(15000),
       });
+      if (response.status === 401 || response.status === 403) {
+        return { error: "Sign in on leetcode.com and reload that tab. Your GitHub connection is unchanged." };
+      }
       if (!response.ok) {
         return { error: `Failed to fetch submissions (HTTP ${response.status}). Log in and try again.` };
       }
       const json = await response.json();
 
+      if (!Array.isArray(json.submissions_dump)) {
+        return { error: "LeetCode did not return history. Sign in on leetcode.com and retry." };
+      }
+      if (!json.submissions_dump.length) break;
       let stop = false;
       for (const sub of json.submissions_dump) {
         if (sub.timestamp < targetStartTimestamp) {
@@ -84,7 +111,7 @@ function collectSubmissions(start, end, pageSize, pageDelayMs) {
         const resp = await fetch("https://leetcode.com/graphql/", {
           method: "POST",
           headers: { ...headers, "Content-Type": "application/json" },
-          credentials: "include",
+          credentials: "include", signal: AbortSignal.timeout(15000),
           body: JSON.stringify({ query }),
         });
         const json = await resp.json();
@@ -127,64 +154,27 @@ function collectSubmissions(start, end, pageSize, pageDelayMs) {
   })();
 }
 
-export async function syncHistoryFromLeetCode(tabId, startDate, endDate) {
-  const apiKey = await ensureAuth();
-  if (!apiKey) {
-    reportProgress("error", { error: "Please sign in first." });
-    return;
+async function syncHistory(tabId, startDate, endDate, userId, report) {
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId },
+    args: [startDate, endDate, HISTORY_PAGE_SIZE, HISTORY_PAGE_DELAY_MS],
+    func: collectSubmissions,
+  });
+  const result = frame?.result;
+  if (!result?.data) throw new Error(result?.error || "Keep the LeetCode tab open and retry.");
+  const attempts = result.data;
+  for (let i = 0; i < attempts.length; i += HISTORY_BATCH_SIZE) {
+    await report("batch", { current: i, total: attempts.length });
+    const auth = await ensureAuth();
+    if (!auth.apiKey || auth.userId !== userId) throw new Error("Account changed. Restart sync.");
+    const batch = attempts.slice(i, i + HISTORY_BATCH_SIZE);
+    const res = await apiPost("/api/sync/history", { submissions: batch }, auth.apiKey);
+    if (res.status === 401) {
+      await invalidateIfCurrent(auth.apiKey);
+      throw new Error("Reconnect LeetcodeAgain, then retry this date range.");
+    }
+    if (!res.ok) throw new Error("Sync failed (HTTP " + res.status + "). Retry or select a shorter range.");
   }
-
-  reportProgress("reading");
-
-  try {
-    const [execResult] = await chrome.scripting.executeScript({
-      target: { tabId },
-      args: [startDate, endDate, HISTORY_PAGE_SIZE, HISTORY_PAGE_DELAY_MS],
-      func: collectSubmissions,
-    });
-
-    const result = execResult.result;
-
-    if (result.error) {
-      reportProgress("error", { error: result.error });
-      return;
-    }
-
-    const problems = result.data;
-    if (!problems || problems.length === 0) {
-      reportProgress("complete", { synced: 0, message: `No submissions found between ${startDate} and ${endDate}.` });
-      return;
-    }
-
-    reportProgress("batch", { current: 0, total: problems.length });
-
-    for (let i = 0; i < problems.length; i += HISTORY_BATCH_SIZE) {
-      const batch = problems.slice(i, i + HISTORY_BATCH_SIZE);
-      const res = await fetch(`${API_BASE}/api/sync/history`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": apiKey },
-        body: JSON.stringify({ submissions: batch }),
-      });
-
-      if (res.status === 401) {
-        await setAuth({ apiKey: null, userId: null, expiresAt: null });
-        notify({ action: ACTIONS.AUTH_EXPIRED });
-        reportProgress("error", { error: "Session expired. Please sign in again." });
-        return;
-      }
-      if (!res.ok) {
-        console.error("[LeetTracker02] Batch sync failed:", res.status);
-        reportProgress("error", { error: `Batch sync failed: ${res.status}` });
-        return;
-      }
-
-      reportProgress("batch", { current: Math.min(i + HISTORY_BATCH_SIZE, problems.length), total: problems.length });
-    }
-
-    await setLastSync(Date.now());
-    reportProgress("complete", { synced: problems.length });
-  } catch (error) {
-    console.error("[LeetTracker02] History sync error:", error);
-    reportProgress("error", { error: error.message });
-  }
+  await chrome.storage.local.set({ [STORAGE_KEYS.LAST_SYNC]: { userId, time: Date.now() } });
+  await report("complete", { total: attempts.length });
 }

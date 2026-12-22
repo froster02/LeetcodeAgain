@@ -1,4 +1,4 @@
-# LeetTracker02 — Architecture & Implementation Plan
+# LeetcodeAgain — Architecture & Implementation Plan
 
 > This document records the original implementation plan. See the [current architecture and submission flow](README.md#architecture) for the components, authentication and review schedule in use today.
 

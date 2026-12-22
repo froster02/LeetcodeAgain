@@ -1,57 +1,42 @@
 import { ACTIONS } from "../shared/messaging.js";
-import { getAuth, getQueue, setAuth, setQueue } from "../shared/storage.js";
-import { ensureAuth } from "./auth.js";
-import { enqueueSubmission } from "./queue.js";
-import { syncHistoryFromLeetCode } from "./history-sync.js";
+import { connectTab, startSignIn, signOut, ensureAuth, invalidateIfCurrent } from "./auth.js";
+import { enqueueSubmission, processQueue } from "./queue.js";
+import { startHistorySync } from "./history-sync.js";
+import { apiGet } from "../shared/api-client.js";
+
+async function handle(request, sender) {
+  if (request.action === ACTIONS.SUBMISSION_CAPTURED) {
+    await enqueueSubmission(request.payload);
+    return { ok: true };
+  }
+  if (request.action === ACTIONS.CONNECT) {
+    const result = await connectTab(request.connect, sender);
+    processQueue().catch(console.error);
+    return result;
+  }
+  if (sender.url !== chrome.runtime.getURL("popup.html")) throw new Error("Open the extension popup.");
+  switch (request.action) {
+    case ACTIONS.SIGN_IN: return startSignIn();
+    case ACTIONS.SIGN_OUT: return signOut();
+    case ACTIONS.TRIGGER_HISTORY_SYNC: return startHistorySync(request.startDate, request.endDate);
+    case ACTIONS.CHECK_DUE: {
+      const auth = await ensureAuth();
+      if (!auth.apiKey) return {};
+      const res = await apiGet("/api/reviews/due", auth.apiKey);
+      if (res.status === 401) await invalidateIfCurrent(auth.apiKey);
+      if (!res.ok) return { error: "Cannot check reviews right now. Try again shortly." };
+      const { count } = await res.json();
+      return { count, userId: auth.userId };
+    }
+    default: throw new Error("Unsupported action.");
+  }
+}
 
 export function registerMessageRouter() {
-  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === ACTIONS.SUBMISSION_CAPTURED) {
-      enqueueSubmission(request.payload).then(() => sendResponse({ success: true }));
-      return true;
-    }
-
-    if (request.action === ACTIONS.GET_AUTH_STATUS) {
-      getAuth().then((auth) => {
-        sendResponse({
-          authenticated: !!auth.apiKey && !!(auth.expiresAt && Date.now() < auth.expiresAt),
-          userId: auth.userId,
-        });
-      });
-      return true;
-    }
-
-    if (request.action === ACTIONS.SIGN_IN) {
-      ensureAuth().then((apiKey) => {
-        sendResponse({ success: !!apiKey, apiKey });
-      });
-      return true;
-    }
-
-    if (request.action === ACTIONS.SIGN_OUT) {
-      setAuth({ apiKey: null, userId: null, expiresAt: null }).then(() => {
-        setQueue([]).then(() => sendResponse({ success: true }));
-      });
-      return true;
-    }
-
-    if (request.action === ACTIONS.TRIGGER_HISTORY_SYNC) {
-      chrome.tabs.query({ url: ["*://leetcode.com/*", "*://*.leetcode.com/*"] }, (tabs) => {
-        if (tabs.length === 0) {
-          sendResponse({ error: "Please open leetcode.com in a tab first." });
-          return;
-        }
-        sendResponse({ success: true });
-        syncHistoryFromLeetCode(tabs[0].id, request.startDate, request.endDate);
-      });
-      return true;
-    }
-
-    if (request.action === ACTIONS.GET_QUEUE_STATUS) {
-      Promise.all([getQueue(), getAuth()]).then(([queue, auth]) => {
-        sendResponse({ pending: queue.filter(item => item.userId === auth.userId).length });
-      });
-      return true;
-    }
+  chrome.runtime.onMessage.addListener((request, sender, respond) => {
+    handle(request, sender).then(respond, err => respond({
+      error: err.message === "Failed to fetch" ? "Unable to reach LeetcodeAgain. Check your connection." : err.message,
+    }));
+    return true;
   });
 }

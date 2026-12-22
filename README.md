@@ -1,23 +1,18 @@
-# LCTracker
+# LeetcodeAgain
 
 Track LeetCode submissions automatically and review each problem **7, 14 and 21 days after your first accepted solution**. Missed reviews stay on your dashboard until you solve them.
 
-[Open dashboard](https://lctracker-webapp.vercel.app/dashboard) · [Run locally on macOS, Windows or Linux](LOCAL-SETUP.md)
+[Open dashboard](https://leetcodeagain.vercel.app/dashboard) · [Run locally on macOS, Windows or Linux](LOCAL-SETUP.md)
 
 ## Quick start
 
-To use the hosted dashboard, install Git, Node.js 24 and Chrome. Build the extension in Terminal or PowerShell.
+1. [Download the Chrome or Brave extension](https://github.com/froster02/LeetcodeAgain/releases/latest/download/LeetcodeAgain-Chrome.zip) and unzip it into a folder you can keep.
+2. Open `chrome://extensions` or `brave://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the folder containing `manifest.json`.
+3. Click **LeetcodeAgain → Sign in with GitHub**. When the popup shows **Tracking enabled**, refresh any open LeetCode tabs and submit a solution.
 
-```sh
-git clone https://github.com/froster02/LCTracker.git
-cd LCTracker/leetcode-srs-extension
-npm ci
-npm run build:prod
-```
+Use **Import past submissions → Sync history** for missed attempts. GitHub repository access lets the app back up accepted solutions to `leettracker02`.
 
-1. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the generated `dist` folder.
-2. Open **LeetTracker02** in Chrome and sign in with GitHub. Repository access lets LCTracker back up accepted solutions to your `leettracker02` repository.
-3. Refresh LeetCode and submit a solution. Check **History** for the attempt and **Reviews** for its next due date. Use **Sync History** to import earlier attempts.
+**Upgrading?** Replace the files in your existing unpacked folder and click **Reload** on the extension card. Keep only one copy enabled.
 
 ## Architecture
 

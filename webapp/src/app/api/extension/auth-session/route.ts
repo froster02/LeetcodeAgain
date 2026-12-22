@@ -16,20 +16,20 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
+      select: { id: true, githubLogin: true },
     });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    await prisma.apiKey.updateMany({
-      where: { userId: user.id, name: "Chrome Extension" },
-      data: { revoked: true },
-    });
-
-    const apiKey = await createApiKey(user.id, "Chrome Extension");
-
-    return NextResponse.json({ apiKey, userId: user.id });
+    // Each install has its own session. A second tab or device cannot
+    // invalidate an already connected browser.
+    const { apiKey, expiresAt } = await createApiKey(user.id);
+    return NextResponse.json(
+      { apiKey, userId: user.id, login: user.githubLogin, expiresAt },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Extension session auth error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

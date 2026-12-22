@@ -1,0 +1,27 @@
+name: Extension checks
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'leetcode-srs-extension/**'
+      - '.github/workflows/extension.yml'
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: leetcode-srs-extension
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build:prod && node --test tests/*.cjs
+      - run: npx playwright install chromium --no-shell
+      - run: npm run test:browser

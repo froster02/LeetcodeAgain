@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "LeetTracker02",
-  "version": "3.2.0",
+  "name": "LeetcodeAgain",
+  "version": "4.0.0",
   "description": "Auto-track LeetCode submissions, see rich analytics, and back up accepted solutions to your GitHub.",
   "permissions": [
     "storage",
@@ -18,13 +18,23 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://leetcode.com/*", "*://*.leetcode.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "*://leetcode.com/*",
+        "*://*.leetcode.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_end"
     },
     {
-      "matches": ["*://leetcode.com/*", "*://*.leetcode.com/*"],
-      "js": ["content-main.js"],
+      "matches": [
+        "*://leetcode.com/*",
+        "*://*.leetcode.com/*"
+      ],
+      "js": [
+        "content-main.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     }
@@ -35,14 +45,13 @@
       "16": "icon16.png",
       "48": "icon48.png",
       "128": "icon128.png"
-    }
+    },
+    "default_title": "LeetcodeAgain"
   },
   "icons": {
     "16": "icon16.png",
     "48": "icon48.png",
     "128": "icon128.png"
   },
-  "externally_connectable": {
-    "matches": ["https://lctracker-webapp.vercel.app/*"]
-  }
+  "minimum_chrome_version": "110"
 }

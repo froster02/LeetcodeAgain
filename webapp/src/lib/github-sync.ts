@@ -81,7 +81,7 @@ async function ensureRepo(token: string, login: string): Promise<boolean> {
   const create = await gh(token, "POST", "/user/repos", {
     name: REPO_NAME,
     description:
-      "My LeetCode solutions, auto-committed by LeetTracker02 🚀",
+      "My LeetCode solutions, auto-committed by LeetcodeAgain 🚀",
     private: true,
     auto_init: true,
   });
@@ -135,7 +135,7 @@ function metadataReadme(sub: SubmissionForSync): string {
     `| Solved on | ${date} |`,
     `| Problem | [leetcode.com/problems/${sub.titleSlug}](${sub.url}) |`,
     "",
-    `_Auto-committed by [LeetTracker02](https://lctracker-webapp.vercel.app)._`,
+    `_Auto-committed by [LeetcodeAgain](https://leetcodeagain.vercel.app)._`,
     "",
   ].join("\n");
 }

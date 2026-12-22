@@ -1,6 +1,5 @@
 import { auth, signIn } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 
 export default async function Home() {
@@ -16,12 +15,12 @@ export default async function Home() {
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-24">
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            LeetTracker02
+            LeetcodeAgain
           </h1>
           <p className="mt-4 text-lg text-muted-foreground">
             Sign in to your own dashboard. Track LeetCode attempts and revisit each problem on days 7, 14 and 21.
           </p>
-          <div className="mt-8 flex justify-center gap-4">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
             <form
               action={async () => {
                 "use server";
@@ -38,6 +37,10 @@ export default async function Home() {
                 Sign in with GitHub
               </button>
             </form>
+            <a href="https://github.com/froster02/LeetcodeAgain/releases/latest/download/LeetcodeAgain-Chrome.zip"
+              className="inline-flex items-center rounded-lg border px-5 py-3 text-sm font-medium hover:bg-muted">
+              Download extension
+            </a>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
             GitHub will request repository access to back up accepted solutions in your leettracker02 repository.

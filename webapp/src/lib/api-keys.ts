@@ -22,7 +22,7 @@ export async function validateApiKey(
   return { userId: apiKey.userId, apiKeyId: apiKey.id };
 }
 
-export async function createApiKey(userId: string, name: string = "Chrome Extension"): Promise<string> {
+export async function createApiKey(userId: string, name: string = "Chrome Extension") {
   const { rawKey, keyHash } = generateApiKey();
 
   const expiresAt = new Date();
@@ -37,7 +37,7 @@ export async function createApiKey(userId: string, name: string = "Chrome Extens
     },
   });
 
-  return rawKey;
+  return { apiKey: rawKey, expiresAt: expiresAt.getTime() };
 }
 
 export async function revokeApiKey(apiKeyId: string): Promise<void> {

@@ -31,7 +31,7 @@ export async function GET() {
   });
   return new Response(stream, { headers: {
     "Content-Type": "application/json",
-    "Content-Disposition": 'attachment; filename="lctracker-' + day() + '.json"',
+    "Content-Disposition": 'attachment; filename="leetcodeagain-' + day() + '.json"',
     "Cache-Control": "private, no-store",
   } });
 }

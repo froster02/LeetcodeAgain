@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   });
   if (!due.length) return Response.json({ sent: false, count: 0 });
   const dashboard = new URL("/dashboard", process.env.NEXTAUTH_URL || process.env.AUTH_URL ||
-    "https://lctracker-webapp.vercel.app");
+    "https://leetcodeagain.vercel.app");
   const text = [
     "Start with the oldest review. Try it from memory before opening your notes.",
     ...due.slice(0, 3).map(r => "Day " + DAYS[r.stage] + " · " + r.problemName +

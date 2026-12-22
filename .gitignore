@@ -15,3 +15,4 @@ webapp/.git.bak/
 .env*.local
 .vercel
 .env*
+leetcode-srs-extension/dist-browser-test/

@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   if (!limit.success && limit.response) return limit.response;
 
   const userId = await getUserIdFromRequest(request);
-  if (!userId) {
+  if (!userId || userId === "expired") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

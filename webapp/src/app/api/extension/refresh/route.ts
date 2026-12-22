@@ -1,36 +1,29 @@
 import { NextResponse } from "next/server";
+import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { createApiKey, validateApiKey } from "@/lib/api-keys";
-import crypto from "crypto";
+
+const lifetime = 30 * 86400000;
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { apiKey } = body;
-
-    if (!apiKey || typeof apiKey !== "string") {
-      return NextResponse.json({ error: "Missing apiKey" }, { status: 400 });
-    }
-
-    const keyHash = crypto.createHash("sha256").update(apiKey).digest("hex");
-
-    const valid = await validateApiKey(keyHash);
-    if (!valid || valid === "expired") {
-      return NextResponse.json({ error: "api_key_expired" }, { status: 401 });
-    }
-
-    // Revoke old key
-    await prisma.apiKey.updateMany({
-      where: { userId: valid.userId, name: "Chrome Extension" },
-      data: { revoked: true },
-    });
-
-    // Create new key
-    const newKey = await createApiKey(valid.userId, "Chrome Extension");
-
-    return NextResponse.json({ apiKey: newKey });
-  } catch (error) {
-    console.error("Extension refresh error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  const body = await request.json().catch(() => null);
+  const apiKey = body?.apiKey;
+  if (typeof apiKey !== "string" || !apiKey.startsWith("lcg_")) {
+    return NextResponse.json({ error: "Missing API key" }, { status: 400 });
   }
+
+  // Renew just this active session. Retrying after a lost response must work
+  // with the original credential. Never resurrect expired or revoked sessions.
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + lifetime);
+  const keyHash = crypto.createHash("sha256").update(apiKey).digest("hex");
+  const { count } = await prisma.apiKey.updateMany({
+    where: { keyHash, revoked: false, expiresAt: { gt: now }, name: "Chrome Extension" },
+    data: body.signOut === true ? { revoked: true } : { expiresAt, lastUsedAt: now },
+  });
+  if (!count) return NextResponse.json({ error: "api_key_expired" }, { status: 401 });
+
+  return NextResponse.json(
+    body.signOut === true ? { signedOut: true } : { apiKey, expiresAt: expiresAt.getTime() },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

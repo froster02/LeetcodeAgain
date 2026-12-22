@@ -75,7 +75,7 @@ export default function SettingsPage() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Account</CardTitle>
-            <CardDescription>Your LeetTracker02 account details.</CardDescription>
+            <CardDescription>Your LeetcodeAgain account details.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between py-2 border-b">
@@ -137,15 +137,15 @@ export default function SettingsPage() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Chrome Extension</CardTitle>
-            <CardDescription>Install the LeetTracker02 extension to auto-track submissions.</CardDescription>
+            <CardDescription>Install the LeetcodeAgain extension to auto-track submissions.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-lg border p-4">
               <h3 className="mb-2 text-sm font-medium">Setup Instructions</h3>
               <ol className="ml-4 list-decimal space-y-2 text-sm text-muted-foreground">
-                <li>Install the LeetTracker02 Chrome Extension from the Chrome Web Store (or load it unpacked in developer mode).</li>
+                <li><a className="underline" href="https://github.com/froster02/LeetcodeAgain/releases/latest/download/LeetcodeAgain-Chrome.zip">Download the extension</a> and unzip it. In Chrome or Brave, open Extensions, enable Developer mode and choose Load unpacked. Select the unzipped folder.</li>
                 <li>Click the extension icon and sign in with GitHub.</li>
-                <li>The extension will automatically detect and track your LeetCode submissions.</li>
+                <li>Refresh your LeetCode tabs. New submissions sync automatically.</li>
                 <li>Visit your Dashboard to see rich analytics and progress.</li>
               </ol>
             </div>

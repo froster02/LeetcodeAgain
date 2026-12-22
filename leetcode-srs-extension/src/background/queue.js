@@ -1,7 +1,7 @@
 import { apiPost } from "../shared/api-client.js";
-import { getAuth, getQueue, setAuth, setQueue } from "../shared/storage.js";
+import { getAuth, getQueue, setQueue } from "../shared/storage.js";
 import { validateSubmission } from "../shared/submission-shape.js";
-import { notify, ACTIONS } from "../shared/messaging.js";
+import { ensureAuth, invalidateIfCurrent } from "./auth.js";
 import {
   BASE_BACKOFF_MS,
   MAX_BACKOFF_MS,
@@ -22,7 +22,7 @@ function editQueue(edit) {
 export async function enqueueSubmission(payload) {
   const problems = validateSubmission(payload);
   if (problems.length > 0) {
-    console.warn("[LeetTracker02] Rejected invalid submission payload:", problems);
+    console.warn("[LeetcodeAgain] Rejected invalid submission payload:", problems);
     return;
   }
 
@@ -37,7 +37,7 @@ export async function enqueueSubmission(payload) {
     createdAt: Date.now(),
   };
   await editQueue(queue => [...queue, item]);
-  console.log("[LeetTracker02] Enqueued submission:", payload.problemName);
+  console.log("[LeetcodeAgain] Enqueued submission:", payload.problemName);
 
   processQueue().catch(console.error);
 }
@@ -45,21 +45,25 @@ export async function enqueueSubmission(payload) {
 // Concurrency guard: prevents overlapping invocations from alarm, online event,
 // and enqueueSubmission firing simultaneously.
 let _processing = false;
+let rerun = false;
 
 export async function processQueue() {
-  if (_processing) return;
+  if (_processing) { rerun = true; return; }
   _processing = true;
   try {
-    await _processQueueInner();
+    do {
+      rerun = false;
+      await _processQueueInner();
+    } while (rerun);
   } finally {
     _processing = false;
   }
 }
 
 async function _processQueueInner() {
-  const auth = await getAuth();
+  const auth = await ensureAuth();
   if (!auth.apiKey) {
-    console.log("[LeetTracker02] No auth, skipping queue processing");
+    console.log("[LeetcodeAgain] No auth, skipping queue processing");
     return;
   }
 
@@ -82,26 +86,25 @@ async function _processQueueInner() {
       if (res.ok) {
         const data = await res.json();
         if (data.duplicate) {
-          console.log("[LeetTracker02] Duplicate submission skipped:", item.payload.problemName);
+          console.log("[LeetcodeAgain] Duplicate submission skipped:", item.payload.problemName);
         } else {
-          console.log("[LeetTracker02] Submission synced:", item.payload.problemName);
+          console.log("[LeetcodeAgain] Submission synced:", item.payload.problemName);
         }
         processedIds.push(item.id);
       } else if (res.status === 401) {
-        console.warn("[LeetTracker02] Auth expired during queue processing");
-        await setAuth({ apiKey: null, userId: auth.userId, expiresAt: null });
-        notify({ action: ACTIONS.AUTH_EXPIRED });
+        console.warn("[LeetcodeAgain] Auth expired during queue processing");
+        await invalidateIfCurrent(auth.apiKey);
 
         break; // stop processing; save queue state below before returning
       } else {
         item.attempts++;
         item.lastAttempt = Date.now();
-        console.warn("[LeetTracker02] Submission failed, will retry:", res.status, item.payload.problemName);
+        console.warn("[LeetcodeAgain] Submission failed, will retry:", res.status, item.payload.problemName);
       }
     } catch (error) {
       item.attempts++;
       item.lastAttempt = Date.now();
-      console.warn("[LeetTracker02] Network error, will retry:", item.payload.problemName, error);
+      console.warn("[LeetcodeAgain] Network error, will retry:", item.payload.problemName, error);
     }
   }
 

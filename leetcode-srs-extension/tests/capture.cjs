@@ -30,11 +30,12 @@ test("relative REST URLs, parallel submissions, repeated checks and sample runs"
 test("morning reminder fires once across concurrent checks", async () => {
   const esbuild = require("esbuild");
   const script = esbuild.buildSync({entryPoints:["src/background/review-reminder.js"],
-    bundle:true,write:false,globalName:"reminders",define:{"process.env.API_BASE":'"https://example.org"'}});
-  const state = { auth: {apiKey:"test"} };
+    bundle:true,tsconfigRaw:{},write:false,globalName:"reminders",define:{"process.env.API_BASE":'"https://example.org"'}});
+  const state = { auth: {apiKey:"test", userId:"user", expiresAt:Date.parse("2026-02-01")} };
   const notifications = [];
   let now = Date.parse("2026-01-01T03:29:00Z");
   const ctx = vm.createContext({
+    AbortSignal,
     Date: class extends Date { static now(){ return now; } },
     chrome: {storage:{local:{get: async () => state, set: async obj => Object.assign(state,obj)}},
       notifications:{create:async (...args) => notifications.push(args)}},

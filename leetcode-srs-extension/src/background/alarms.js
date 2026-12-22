@@ -26,7 +26,7 @@ export function registerAlarms() {
   });
 
   self.addEventListener("online", () => {
-    console.log("[LeetTracker02] Network online, processing queue...");
+    console.log("[LeetcodeAgain] Network online, processing queue...");
     processQueue().catch(console.error);
   });
 

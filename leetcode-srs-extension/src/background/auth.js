@@ -3,100 +3,122 @@ import { apiPost } from "../shared/api-client.js";
 import { AUTH_EXPIRY_BUFFER_MS, AUTH_TTL_MS } from "../config/constants.js";
 import { API_BASE } from "../config/env.js";
 
-// Dedup concurrent auth attempts — second caller gets the same promise
-let _authInProgress = null;
+// Serialize only storage mutations. A slow response for an old key must
+// never replace a new connection or undo an explicit sign-out.
+let writes = Promise.resolve();
+function edit(fn) {
+  const next = writes.then(fn);
+  writes = next.catch(console.error);
+  return next;
+}
 
-export function registerAuthMessageListener() {
-  chrome.runtime.onMessageExternal.addListener(async (message, sender, sendResponse) => {
-    if (message?.type !== "AUTH_SUCCESS" || !message.apiKey) return;
-    if (!sender.url?.startsWith(API_BASE)) return;
-    // Persist immediately: the webapp revokes the previous key whenever it
-    // mints a new one, so an unsolicited AUTH_SUCCESS (e.g. the user opened
-    // /auth/extension directly) must replace our stored key or we are left
-    // holding a revoked one.
-    await setAuth({
-      apiKey: message.apiKey,
-      userId: message.userId,
-      expiresAt: Date.now() + AUTH_TTL_MS,
-    });
-    // Also mirror to session storage so the polling loop in
-    // authenticateWithGitHub resolves even across SW restarts mid-flow.
-    await chrome.storage.session.set({
-      authResult: { apiKey: message.apiKey, userId: message.userId },
-    });
-    sendResponse({ ok: true });
+export function startSignIn() {
+  return edit(async () => {
+    const connect = crypto.randomUUID();
+    await chrome.storage.session.set({ pairing: { connect, until: Date.now() + 600000 } });
+    await chrome.tabs.create({ url: API_BASE + "/auth/extension?connect=" + connect });
+    return { ok: true };
   });
 }
 
-async function _doAuthenticate() {
-  await chrome.storage.session.remove("authResult");
-  const authUrl = `${API_BASE}/auth/extension?ext_id=${chrome.runtime.id}`;
-  await chrome.tabs.create({ url: authUrl });
-
-  return new Promise((resolve) => {
-    // Poll session storage — survives SW sleep/restart because the external
-    // message listener writes the result to storage on wake-up.
-    const iv = setInterval(async () => {
-      const { authResult } = await chrome.storage.session.get("authResult");
-      if (authResult) {
-        clearInterval(iv);
-        await chrome.storage.session.remove("authResult");
-        resolve({ apiKey: authResult.apiKey, userId: authResult.userId });
-      }
-    }, 500);
-
-    // 10-minute timeout
-    setTimeout(() => {
-      clearInterval(iv);
-      resolve(null);
-    }, 10 * 60 * 1000);
+let connecting;
+export function connectTab(connect, sender) {
+  const url = new URL(sender.url);
+  if (url.origin !== API_BASE || url.pathname !== "/auth/extension" ||
+      !sender.tab?.id || sender.frameId !== 0 || !connect || url.searchParams.get("connect") !== connect) {
+    throw new Error("Start sign-in from the extension.");
+  }
+  if (connecting?.id === connect) return connecting.promise;
+  const promise = finishConnection(connect, sender.tab.id).finally(() => {
+    if (connecting?.id === connect) connecting = undefined;
   });
+  connecting = { id: connect, promise };
+  return promise;
 }
 
-export async function authenticateWithGitHub() {
-  if (_authInProgress) return _authInProgress;
-  _authInProgress = _doAuthenticate();
-  try {
-    return await _authInProgress;
-  } finally {
-    _authInProgress = null;
+async function checkPairing(connect) {
+  const { pairing } = await chrome.storage.session.get("pairing");
+  if (pairing?.connect !== connect || pairing.until < Date.now()) {
+    throw new Error("This sign-in link expired. Click Sign in in the extension to try again.");
   }
 }
 
+async function finishConnection(connect, tabId) {
+  await checkPairing(connect);
+  // Fetch in the isolated world of the initiating tab. Only this same-origin
+  // request uses the web session. All subsequent uploads use the extension key.
+  const [frame] = await chrome.scripting.executeScript({
+    target: { tabId },
+    args: [API_BASE, connect],
+    func: async (origin, id) => {
+      if (location.origin !== origin || location.pathname !== "/auth/extension" ||
+          new URL(location.href).searchParams.get("connect") !== id) return null;
+      const res = await fetch("/api/extension/auth-session", {
+        method: "POST", credentials: "same-origin", signal: AbortSignal.timeout(15000),
+      });
+      return res.ok ? res.json() : { status: res.status };
+    },
+  });
+  const data = frame?.result;
+  if (!data?.apiKey || !data.userId) {
+    throw new Error(data?.status === 401 ? "Sign in to the dashboard, then reconnect." :
+      "Could not connect. Check your network and reopen the extension.");
+  }
+  return edit(async () => {
+    await checkPairing(connect);
+    await setAuth({ apiKey: data.apiKey, userId: data.userId, login: data.login,
+      expiresAt: data.expiresAt ?? Date.now() + AUTH_TTL_MS });
+    await chrome.storage.session.remove("pairing");
+    return { ok: true };
+  });
+}
+
+export function invalidateIfCurrent(apiKey) {
+  return edit(async () => {
+    const current = await getAuth();
+    if (current.apiKey === apiKey) {
+      await setAuth({ ...current, apiKey: null, expiresAt: null });
+    }
+  });
+}
+
+export function signOut() {
+  return edit(async () => {
+    const { apiKey } = await getAuth();
+    await chrome.storage.session.remove("pairing");
+    await setAuth({ apiKey: null, userId: null, expiresAt: null });
+    if (apiKey) apiPost("/api/extension/refresh", { apiKey, signOut: true }).catch(() => {});
+    return { ok: true };
+  });
+}
+
+let renewing;
 export async function ensureAuth() {
   const auth = await getAuth();
-  const isExpiringSoon = auth.expiresAt && Date.now() > auth.expiresAt - AUTH_EXPIRY_BUFFER_MS;
+  if (!auth.apiKey || auth.expiresAt > Date.now() + AUTH_EXPIRY_BUFFER_MS) return auth;
+  if (renewing?.key === auth.apiKey) return renewing.promise;
+  const promise = renew(auth).finally(() => {
+    if (renewing?.key === auth.apiKey) renewing = undefined;
+  });
+  renewing = { key: auth.apiKey, promise };
+  return promise;
+}
 
-  if (auth.apiKey && !isExpiringSoon) {
-    return auth.apiKey;
-  }
-
-  if (auth.apiKey) {
-    try {
-      const res = await apiPost("/api/extension/refresh", { apiKey: auth.apiKey });
-      if (res.ok) {
-        const data = await res.json();
-        const newAuth = {
-          apiKey: data.apiKey,
-          userId: auth.userId,
-          expiresAt: Date.now() + AUTH_TTL_MS,
-        };
-        await setAuth(newAuth);
-        return newAuth.apiKey;
-      }
-    } catch (e) {
-      console.warn("[LeetTracker02] Refresh failed, will re-auth:", e);
+async function renew(auth) {
+  try {
+    const res = await apiPost("/api/extension/refresh", { apiKey: auth.apiKey });
+    if (res.status === 401) {
+      await invalidateIfCurrent(auth.apiKey);
+    } else if (res.ok) {
+      const data = await res.json();
+      if (data.apiKey) await edit(async () => {
+        if ((await getAuth()).apiKey === auth.apiKey) {
+          await setAuth({ ...auth, apiKey: data.apiKey, expiresAt: data.expiresAt ?? Date.now() + AUTH_TTL_MS });
+        }
+      });
     }
+  } catch {
+    // Offline is not a logout. Try the current key and renew on a later alarm.
   }
-
-  const result = await authenticateWithGitHub();
-  if (!result) return null;
-
-  const newAuth = {
-    apiKey: result.apiKey,
-    userId: result.userId,
-    expiresAt: Date.now() + AUTH_TTL_MS,
-  };
-  await setAuth(newAuth);
-  return newAuth.apiKey;
+  return getAuth();
 }

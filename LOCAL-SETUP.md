@@ -1,6 +1,6 @@
-# Local setup for LCTracker
+# Local setup for LeetcodeAgain
 
-[Back to LCTracker](README.md) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux) · [Troubleshooting](#troubleshooting)
+[Back to LeetcodeAgain](README.md) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux) · [Troubleshooting](#troubleshooting)
 
 Use a **new local database** for development. The development server includes a test login. Keep it on your computer and keep production credentials out of this setup.
 
@@ -39,11 +39,11 @@ Expect Node `v24.x` and both **Client** and **Server** details from Docker. If D
 
 ### 2. Clone the project and start PostgreSQL
 
-In **terminal 1**, run the following once. If you already cloned the repository, open its `LCTracker` directory and skip the first two lines.
+In **terminal 1**, run the following once. If you already cloned the repository, open its `LeetcodeAgain` directory and skip the first two lines.
 
 ```sh
-git clone https://github.com/froster02/LCTracker.git
-cd LCTracker
+git clone https://github.com/froster02/LeetcodeAgain.git
+cd LeetcodeAgain
 docker run -d --name lctracker-pg -p 127.0.0.1:5433:5432 -e POSTGRES_USER=lctracker -e POSTGRES_PASSWORD=local_dev_only -e POSTGRES_DB=lctracker -v lctracker-data:/var/lib/postgresql/data postgres:16-alpine
 docker exec lctracker-pg pg_isready -U lctracker -d lctracker
 ```
@@ -81,7 +81,7 @@ Open `webapp/.env.local` in a text editor. Paste the generated value after `AUTH
 
 | GitHub field | Value |
 | --- | --- |
-| Application name | LCTracker Local |
+| Application name | LeetcodeAgain Local |
 | Homepage URL | `http://localhost:3000` |
 | Authorization callback URL | `http://localhost:3000/api/auth/callback/github` |
 
@@ -117,14 +117,14 @@ Check that `dist/manifest.json` exists. The build script sets the API URL and Ch
 ## Connect Chrome
 
 1. Go to `chrome://extensions`, enable **Developer mode** and select **Load unpacked**.
-2. Choose **`LCTracker/leetcode-srs-extension/dist`**, the directory containing the generated manifest. Enable only one copy of LCTracker.
-3. Pin **LeetTracker02**. Open the popup and click **Sign in with GitHub**. The browser tab connects your dashboard session to the extension. Wait for **Signed in**.
+2. Choose **`LeetcodeAgain/leetcode-srs-extension/dist`**, the directory containing the generated manifest. Enable only one copy of LeetcodeAgain.
+3. Pin **LeetcodeAgain**. Open the popup and click **Sign in with GitHub**. The browser tab connects your dashboard session to the extension. Wait for **Tracking enabled**.
 4. Sign in at [LeetCode](https://leetcode.com/) in the same Chrome profile. Refresh any problem tabs you opened before installation.
 5. Submit a solution and leave the tab open until the verdict appears. **Run Code** alone does not count. Open **History** to check the attempt. An accepted solution also creates a row under **Reviews**.
 
-For older solves, keep a signed-in LeetCode tab open and select a date range in **Sync History**. Include the earliest solve for each problem you want to track. **Settings → Rebuild schedule** replays stored attempts while preserving notes.
+For older solves, keep a signed-in LeetCode tab open and select a date range in **Import past submissions → Sync history**. Include the earliest solve for each problem you want to track. **Settings → Rebuild schedule** replays stored attempts while preserving notes.
 
-> GitHub sign-in requests repository access for backups. An accepted submission with available code can write to your GitHub repository even when you run locally or import history. LCTracker creates `leettracker02` as private if missing. Check the visibility of an existing repository before syncing.
+> GitHub sign-in requests repository access for backups. An accepted submission with available code can write to your GitHub repository even when you run locally or import history. LeetcodeAgain creates `leettracker02` as private if missing. Check the visibility of an existing repository before syncing.
 
 ## Reminders
 
@@ -152,8 +152,8 @@ Chrome keeps the installed extension. After editing extension files, rebuild wit
 | Prisma cannot find `DATABASE_URL` | Run the step 4 command from `webapp`. Check the exact filename `.env.local` and verify that PostgreSQL is accepting connections. |
 | GitHub reports a callback mismatch | Match the local OAuth App callback exactly, including `http`, port 3000 and `/api/auth/callback/github`. Restart Next.js after editing the environment file. |
 | The extension opens the wrong dashboard | Rebuild for the intended environment, reload the unpacked extension and reconnect it. |
-| An attempt is missing | Check the popup's account and pending count, make sure the server is reachable, then use **Sync History** for the missing dates. |
-| The extension disconnects | Sign in again from the popup. Connecting another extension instance for the same account revokes the previous extension key. |
+| An attempt is missing | Check the popup's account and pending count, make sure the server is reachable, then use **Import past submissions → Sync history** for the missing dates. |
+| The extension disconnects | Sign in again from the popup. Browsers now renew independently. If only LeetCode is signed out, sign in there and refresh the LeetCode tab. |
 
 ## Development checks
 

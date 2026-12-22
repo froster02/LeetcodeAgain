@@ -1,5 +1,5 @@
 import { apiGet } from "../shared/api-client.js";
-import { getAuth } from "../shared/storage.js";
+import { ensureAuth, invalidateIfCurrent } from "./auth.js";
 import { API_BASE } from "../config/env.js";
 import { STORAGE_KEYS } from "../config/constants.js";
 
@@ -16,7 +16,7 @@ async function runCheck() {
   const local = new Date(Date.now() + 330 * 60000);
   const today = local.toISOString().slice(0, 10);
   if (local.getUTCHours() < 9) return;
-  const auth = await getAuth();
+  const auth = await ensureAuth();
   if (!auth.apiKey) return;
 
   // At most one reminder per day, even if both the startup hook and the
@@ -27,8 +27,9 @@ async function runCheck() {
   if (lastNotify === key) return;
 
   const res = await apiGet("/api/reviews/due", auth.apiKey);
+  if (res.status === 401) await invalidateIfCurrent(auth.apiKey);
   if (!res.ok) {
-    console.warn("[LeetTracker02] Due-reviews check failed:", res.status);
+    console.warn("[LeetcodeAgain] Due-reviews check failed:", res.status);
     return;
   }
 

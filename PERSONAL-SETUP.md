@@ -1,20 +1,20 @@
-# LCTracker personal upgrade
+# LeetcodeAgain personal upgrade
 
 ## Activate the changes
 
 1. Deploy this checkout's `webapp` directory to the existing Vercel project, preserving its PostgreSQL and GitHub OAuth configuration. No schema migration is required. See [deployment](DEPLOYMENT.md) for a fresh install. Anyone can sign in with GitHub. Each dashboard is tied to its GitHub account ID.
-2. Before upgrading, let the old extension finish syncing pending attempts. In Chrome, open `chrome://extensions`, turn on Developer mode and load the **unzipped** extension folder containing manifest.json. Use a single copy. If already installed, replace the old build in the same folder and click Reload. The bundled build targets https://lctracker-webapp.vercel.app. For another domain, run `npm ci` and `PROD_API_BASE=https://your-domain npm run build:prod` in `leetcode-srs-extension`, then load its dist folder.
+2. Before upgrading, let the old extension finish syncing pending attempts. In Chrome, open `chrome://extensions`, turn on Developer mode and load the **unzipped** extension folder containing manifest.json. Use a single copy. If already installed, replace the old build in the same folder and click Reload. The bundled build targets https://leetcodeagain.vercel.app. For another domain, run `npm ci` and `PROD_API_BASE=https://your-domain npm run build:prod` in `leetcode-srs-extension`, then load its dist folder.
 3. Sign in from the popup with GitHub before submitting. Use separate Chrome profiles for different accounts. Sign into your own LeetCode account and refresh existing LeetCode tabs. Allow Chrome notifications in system settings. The extension checks every 15 minutes after 9 AM India time and on startup, with at most one due reminder per day. Chrome must be running.
-4. For past solves, open LeetCode and choose **Sync History** in the popup. Include the earliest solves you want counted. For a large history, sync in smaller date ranges. Then use **Settings → Rebuild schedule** once to recalculate all saved problems. It preserves notes and existing owner tags. You can download your private JSON log first. It includes solution code when captured.
-5. Check History after a real submission. The extension follows LeetCode submit requests and their verdicts in the same tab. Keep it open through judging. Run Code and viewing old results do not count. Use Sync History for other devices, interrupted pages or missed submissions. Imported attempts use LeetCode's available history. Missing metadata may default to Medium or Unknown. Offline attempts stay queued for retry. Signing out explicitly clears the queue, so wait until it shows zero pending.
+4. For past solves, open LeetCode and choose **Import past submissions → Sync history** in the popup. Include the earliest solves you want counted. For a large history, sync in smaller date ranges. Then use **Settings → Rebuild schedule** once to recalculate all saved problems. It preserves notes and existing owner tags. You can download your private JSON log first. It includes solution code when captured.
+5. Check History after a real submission. The extension follows LeetCode submit requests and their verdicts in the same tab. Keep it open through judging. Run Code and viewing old results do not count. Use Sync History for other devices, interrupted pages or missed submissions. Imported attempts use LeetCode's available history. Missing metadata may default to Medium or Unknown. Offline attempts stay queued for retry. Signing out pauses uploads. Sign back into the same account to resume its queue.
 
 ## Turn on email
 
-Open Settings and copy the LCTracker **User ID**. Add these server-only production variables to the same Vercel project and redeploy. Never put keys into the extension or a commit.
+Open Settings and copy the LeetcodeAgain **User ID**. Add these server-only production variables to the same Vercel project and redeploy. Never put keys into the extension or a commit.
 
 | Variable | Value |
 | --- | --- |
-| REMINDER_USER_ID | Your LCTracker User ID from Settings |
+| REMINDER_USER_ID | Your LeetcodeAgain User ID from Settings |
 | REMINDER_TO | The inbox that should receive your digest |
 | REMINDER_FROM | A sender address authorized in Resend |
 | RESEND_API_KEY | Your Resend sending key |

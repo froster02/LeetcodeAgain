@@ -13,7 +13,7 @@ export async function getUserIdFromRequest(
     const keyHash = crypto.createHash("sha256").update(apiKey).digest("hex");
     const result = await validateApiKey(keyHash);
     if (result === "expired") return "expired";
-    if (result) return result.userId;
+    return result?.userId ?? null;
   }
 
   try {

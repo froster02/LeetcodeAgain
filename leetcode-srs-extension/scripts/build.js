@@ -3,13 +3,13 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const DIST = path.join(ROOT, "dist");
+const DIST = path.join(ROOT, process.argv.includes("--test") ? "dist-browser-test" : "dist");
 
 const isWatch = process.argv.includes("--watch");
 const isProd = process.argv.includes("--prod");
 
 const DEV_API_BASE = "http://localhost:3000";
-const PROD_API_BASE = process.env.PROD_API_BASE ?? "https://lctracker-webapp.vercel.app";
+const PROD_API_BASE = new URL(process.env.PROD_API_BASE ?? "https://leetcodeagain.vercel.app").origin;
 
 const STATIC_FILES = ["manifest.json", "popup.html", "popup.css", "icon16.png", "icon48.png", "icon128.png"];
 
@@ -25,8 +25,10 @@ const buildOptions = {
     background: path.join(ROOT, "src/background/index.js"),
     content: path.join(ROOT, "src/content/index.js"),
     "content-main": path.join(ROOT, "src/content/main-world.js"),
+    connect: path.join(ROOT, "src/content/connect.js"),
     popup: path.join(ROOT, "src/popup/index.js"),
   },
+  tsconfigRaw: {},
   bundle: true,
   format: "iife",
   target: "chrome110",
@@ -40,9 +42,14 @@ const buildOptions = {
 async function run() {
   copyStaticFiles();
   const manifest = require("../manifest.json");
-  const origin = new URL(isProd ? PROD_API_BASE : DEV_API_BASE).origin + "/*";
-  manifest.host_permissions.push(origin);
-  manifest.externally_connectable.matches = [origin];
+  const target = new URL(isProd ? PROD_API_BASE : DEV_API_BASE);
+  const host = target.protocol + "//" + target.hostname;
+  manifest.host_permissions.push(host + "/*");
+  manifest.content_scripts.push({
+    matches: [host + "/auth/extension*"],
+    js: ["connect.js"],
+    run_at: "document_start",
+  });
   fs.writeFileSync(path.join(DIST, "manifest.json"), JSON.stringify(manifest, null, 2));
 
   if (isWatch) {
