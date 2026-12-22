@@ -1,6 +1,6 @@
 # LeetTracker02 — Architecture & Implementation Plan
 
-> Production-ready SaaS for tracking LeetCode submissions with a Chrome Extension + Web Dashboard.
+> This document records the original implementation plan. See the [current architecture and submission flow](README.md#architecture) for the components, authentication and review schedule in use today.
 
 ---
 
