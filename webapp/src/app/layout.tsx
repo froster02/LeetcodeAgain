@@ -1,28 +1,20 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
+import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthSessionProvider } from "@/components/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
-const inter = Inter({
-  variable: "--font-geist-sans",
+const atkinson = Atkinson_Hyperlegible_Next({
+  variable: "--font-atkinson",
   subsets: ["latin"],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  // Next has no metrics for this font, so name the fallback ourselves.
+  adjustFontFallback: false,
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
-  title: "LeetcodeAgain — Track & Analyze Your LeetCode Journey",
-  description: "Automatically track LeetCode submissions, visualize your progress with rich analytics, and build a consistent coding habit.",
+  title: { default: "LeetcodeAgain", template: "%s, LeetcodeAgain" },
+  description: "Solve a LeetCode problem once, then again on days 7, 14 and 21. LeetcodeAgain keeps the dates for you.",
 };
 
 export default function RootLayout({
@@ -31,17 +23,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
-      suppressHydrationWarning
-    >
-      <body className="min-h-screen bg-background font-sans antialiased">
+    <html lang="en" className={atkinson.variable} suppressHydrationWarning>
+      <body className="min-h-screen antialiased">
         <ThemeProvider>
-          {/* Ambient orbs — atmospheric background light, dark theme only */}
-          <div aria-hidden className="ambient-orb ambient-orb--top" />
-          <div aria-hidden className="ambient-orb ambient-orb--bottom" />
-          <AuthSessionProvider>{children}</AuthSessionProvider>
+          {children}
           <Toaster />
         </ThemeProvider>
       </body>

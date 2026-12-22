@@ -3,6 +3,11 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { Navbar } from "@/components/Navbar";
+import { Loading } from "@/components/Notice";
+import { EXTENSION_URL } from "@/lib/links";
+import { AuthSessionProvider } from "@/components/SessionProvider";
+import { Button } from "@/components/ui/button";
 
 function ConnectExtension() {
   const { status } = useSession();
@@ -39,16 +44,17 @@ function ConnectExtension() {
   }, [connection, status]);
 
   if (!connection) return (
-    <p>Install the <a className="underline" href="https://github.com/froster02/LeetcodeAgain/releases/latest/download/LeetcodeAgain-Chrome.zip">latest extension</a> and start sign-in from its toolbar icon.</p>
+    <p>
+      Install the <a className="font-semibold text-primary underline underline-offset-4" href={EXTENSION_URL}>latest extension</a>, then click its toolbar icon and choose Sign in with GitHub.
+    </p>
   );
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <p role="alert" className="border-l-4 border-late pl-4 font-semibold">{error}</p>;
   if (status === "unauthenticated") return (
     <>
-      <p>Connect this browser to your dashboard. GitHub repository access enables solution backups.</p>
-      <button className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground"
-        onClick={() => signIn("github", { redirectTo: window.location.href })}>
+      <p>Sign in to link this browser to your dashboard. GitHub asks for repository access so your solutions can be backed up.</p>
+      <Button size="lg" className="mt-8" onClick={() => signIn("github", { redirectTo: window.location.href })}>
         Sign in with GitHub
-      </button>
+      </Button>
     </>
   );
   return <p role="status">{result || "Connecting your extension…"}</p>;
@@ -56,9 +62,16 @@ function ConnectExtension() {
 
 export default function ExtensionAuthPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col items-center justify-center gap-5 px-4 text-center">
-      <h1 className="text-2xl font-bold">LeetcodeAgain</h1>
-      <Suspense fallback={<p>Connecting…</p>}><ConnectExtension /></Suspense>
-    </main>
+    <>
+      <Navbar signInLink={false} />
+      <main className="page pt-14 pb-24 sm:pt-20">
+        <h1 className="text-4xl sm:text-5xl">Connect the extension</h1>
+        <div className="mt-4 max-w-prose text-lg">
+          <Suspense fallback={<Loading>Connecting your extension…</Loading>}>
+            <AuthSessionProvider><ConnectExtension /></AuthSessionProvider>
+          </Suspense>
+        </div>
+      </main>
+    </>
   );
 }

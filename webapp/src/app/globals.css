@@ -7,27 +7,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-space-grotesk);
-  /* LeetCode brand palette */
-  --color-lc-orange: #ffa116;
-  --color-lc-easy: #00b8a3;
-  --color-lc-medium: #ffc01e;
-  --color-lc-hard: #ff375f;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-sans: var(--font-atkinson);
+  /* Study-desk roles: see the comment above :root */
+  --color-mark: var(--mark);
+  --color-mark-foreground: var(--mark-foreground);
+  --color-late: var(--late);
+  --color-focus: var(--focus);
+  --color-focus-foreground: var(--focus-foreground);
+  --color-focus-muted: var(--focus-muted);
+  --color-focus-line: var(--focus-line);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -53,147 +41,170 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Study-desk palette. Each color has one job:
+   primary/focus = ballpoint blue (actions, the problem in front of you)
+   mark          = highlighter yellow (today, and the next step to take)
+   late          = red pen (overdue and errors)
+   heat-0..4     = one blue ramp for amounts in charts
+   Every text pair is at least 4.5:1 and every control outline at least 3:1. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #ffa116;
-  --primary-foreground: #1a1a1a;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: #ffa116;
-  --chart-1: #ffa116;
-  --chart-2: #00b8a3;
-  --chart-3: #ffc01e;
-  --chart-4: #ff375f;
-  --chart-5: oklch(0.556 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --radius: 0.5rem;
+  --background: #f4f7fc;
+  --foreground: #13203f;
+  --card: #ffffff;
+  --card-foreground: #13203f;
+  --popover: #ffffff;
+  --popover-foreground: #13203f;
+  --primary: #1b3fab;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ecf7;
+  --secondary-foreground: #13203f;
+  --muted: #e6ecf7;
+  --muted-foreground: #4a587a;
+  --accent: #e6ecf7;
+  --accent-foreground: #13203f;
+  --destructive: #b8203a;
+  --border: #cdd7ea;
+  --input: #7584a6;
+  --ring: #1b3fab;
+  --mark: #ffe14d;
+  --mark-foreground: #13203f;
+  --late: #b8203a;
+  --focus: #1b3fab;
+  --focus-foreground: #ffffff;
+  --focus-muted: #d3defa;
+  --focus-line: #8fa8ea;
+  --heat-0: #e0e7f4;
+  --heat-1: #a9beee;
+  --heat-2: #7391e0;
+  --heat-3: #3f63cc;
+  --heat-4: #1b3fab;
 }
 
-/* Minimalist Dark — layered slate (#0A0A0F → #12121A → #1A1A24) + warm amber accent */
 .dark {
-  --background: #0a0a0f;
-  --foreground: #fafafa;
-  --card: rgba(26, 26, 36, 0.6);
-  --card-foreground: #fafafa;
-  --popover: #1a1a24;
-  --popover-foreground: #fafafa;
-  --primary: #ffa116;
-  --primary-foreground: #0a0a0f;
-  --secondary: #1a1a24;
-  --secondary-foreground: #fafafa;
-  --muted: #1a1a24;
-  --muted-foreground: #8b8b96;
-  --accent: rgba(255, 161, 22, 0.15);
-  --accent-foreground: #ffa116;
-  --destructive: #ff375f;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: #ffa116;
-  --chart-1: #ffa116;
-  --chart-2: #00b8a3;
-  --chart-3: #ffc01e;
-  --chart-4: #ff375f;
-  --chart-5: #71717a;
-  --sidebar: #12121a;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #ffa116;
-  --sidebar-primary-foreground: #0a0a0f;
-  --sidebar-accent: #1a1a24;
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #ffa116;
+  color-scheme: dark;
+  --background: #0f1b2d;
+  --foreground: #eaf0fa;
+  --card: #17263d;
+  --card-foreground: #eaf0fa;
+  --popover: #17263d;
+  --popover-foreground: #eaf0fa;
+  --primary: #9cbbff;
+  --primary-foreground: #0f1b2d;
+  --secondary: #21344f;
+  --secondary-foreground: #eaf0fa;
+  --muted: #21344f;
+  --muted-foreground: #abbad1;
+  --accent: #21344f;
+  --accent-foreground: #eaf0fa;
+  --destructive: #ff9ea6;
+  --border: #30445f;
+  --input: #6f86a8;
+  --ring: #9cbbff;
+  --mark: #ffdd45;
+  --mark-foreground: #13203f;
+  --late: #ff9ea6;
+  --focus: #1f48b4;
+  --focus-foreground: #ffffff;
+  --focus-muted: #d3defa;
+  --focus-line: #8fa8ea;
+  --heat-0: #21344f;
+  --heat-1: #34558f;
+  --heat-2: #4f78c4;
+  --heat-3: #7599ea;
+  --heat-4: #b4cbff;
+}
+
+/* Read mode: warm paper, softer ink, nothing brighter than the page needs. */
+.read {
+  color-scheme: light;
+  --background: #e9dec7;
+  --foreground: #35291b;
+  --card: #f1e8d5;
+  --card-foreground: #35291b;
+  --popover: #f1e8d5;
+  --popover-foreground: #35291b;
+  --primary: #2b4675;
+  --primary-foreground: #f6eedc;
+  --secondary: #dccfb3;
+  --secondary-foreground: #35291b;
+  --muted: #dccfb3;
+  --muted-foreground: #5b4a35;
+  --accent: #dccfb3;
+  --accent-foreground: #35291b;
+  --destructive: #8e2c1d;
+  --border: #cbbb99;
+  --input: #8a7452;
+  --ring: #2b4675;
+  --mark: #ebc45c;
+  --mark-foreground: #35291b;
+  --late: #8e2c1d;
+  --focus: #2f4770;
+  --focus-foreground: #f6eedc;
+  --focus-muted: #d9d6cc;
+  --focus-line: #8d9db9;
+  --heat-0: #dacdb1;
+  --heat-1: #b4b6b4;
+  --heat-2: #8898ae;
+  --heat-3: #597095;
+  --heat-4: #2b4675;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    scroll-padding-top: 5rem;
+    scrollbar-color: var(--input) var(--background);
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  .read body {
+    line-height: 1.6;
   }
-  h1, h2, h3, h4 {
-    font-family: var(--font-heading), var(--font-geist-sans), sans-serif;
-    letter-spacing: -0.025em;
+  h1, h2, h3 {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-/* ————— Minimalist Dark atmosphere ————— */
-
-/* Glass-effect surface (cards already pick up the translucent --card token;
-   this adds the blur + hover affordance for containers that want it) */
-.glass {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+/* The one filled surface in the app. Focus rings switch to the highlighter. */
+.focus-panel {
+  --ring: var(--mark);
+  background: var(--focus);
+  color: var(--focus-foreground);
+}
+/* A light sheet inside the panel goes back to the normal ring. */
+.focus-panel .sheet {
+  --ring: var(--primary);
+  background: var(--card);
+  color: var(--card-foreground);
 }
 
-.dark [data-slot="card"] {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: border-color 300ms ease-out, background-color 300ms ease-out;
-}
-.dark [data-slot="card"]:hover {
-  border-color: rgba(255, 255, 255, 0.15);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-/* Ambient orbs — fixed, blurred amber light bleeding through the dark */
-.ambient-orb {
-  position: fixed;
-  border-radius: 9999px;
-  pointer-events: none;
-  z-index: 0;
-  filter: blur(120px);
-  display: none;
-}
-.dark .ambient-orb {
-  display: block;
-}
-.ambient-orb--top {
-  top: -12rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40rem;
-  height: 24rem;
-  background: rgba(245, 158, 11, 0.05);
-}
-.ambient-orb--bottom {
-  bottom: -10rem;
-  right: -8rem;
-  width: 32rem;
-  height: 20rem;
-  background: rgba(245, 158, 11, 0.04);
-}
-@media (max-width: 640px) {
-  .ambient-orb--top { width: 24rem; height: 16rem; }
-  .ambient-orb--bottom { width: 18rem; height: 12rem; }
-}
-
-/* Amber glow affordances */
-.glow-amber-hover {
-  transition: box-shadow 200ms ease-out, filter 200ms ease-out;
-}
-.glow-amber-hover:hover {
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
-  filter: brightness(1.08);
+/* One left edge for every page. */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 72rem;
+  padding-inline: 1rem;
+  @media (min-width: 40rem) {
+    padding-inline: 2rem;
+  }
 }

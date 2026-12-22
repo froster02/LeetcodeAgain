@@ -1,37 +1,26 @@
-import { auth, signIn } from "@/lib/auth";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { GitHubSignIn } from "@/components/GitHubSignIn";
+import { Navbar } from "@/components/Navbar";
+import { buttonVariants } from "@/components/ui/button";
+import { auth, signIn } from "@/lib/auth";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage() {
   const session = await auth();
   if (session?.user) redirect("/dashboard");
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="mx-auto flex w-full max-w-sm flex-col gap-6 px-4">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Sign in to track your LeetCode progress
-          </p>
-        </div>
-        <div className="flex flex-col gap-3">
-          <form
-            action={async () => {
-              "use server";
-              await signIn("github", { redirectTo: "/dashboard" });
-            }}
-          >
-            <button
-              type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium hover:bg-muted"
-            >
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.34.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.8 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .3.21.66.79.55A10.52 10.52 0 0 0 23.5 12c0-6.35-5.15-11.5-11.5-11.5z" />
-              </svg>
-              Sign in with GitHub
-            </button>
-          </form>
-
+    <>
+      <Navbar signInLink={false} />
+      <main className="page pt-14 pb-24 sm:pt-20">
+        <h1 className="text-4xl sm:text-5xl">Sign in</h1>
+        <p className="mt-4 max-w-prose text-lg text-muted-foreground">
+          Use GitHub to open your review schedule. GitHub asks for repository access so your accepted solutions can be backed up to leettracker02.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <GitHubSignIn />
           {process.env.NODE_ENV === "development" && (
             <form
               action={async () => {
@@ -39,16 +28,13 @@ export default async function SignInPage() {
                 await signIn("credentials", { redirectTo: "/dashboard" }, { name: "Test User" });
               }}
             >
-              <button
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm font-medium hover:bg-muted"
-              >
+              <button type="submit" className={buttonVariants({ variant: "outline", size: "lg", className: "cursor-pointer border-dashed" })}>
                 Dev: Sign in as Test User
               </button>
             </form>
           )}
         </div>
-      </div>
-    </div>
+      </main>
+    </>
   );
 }

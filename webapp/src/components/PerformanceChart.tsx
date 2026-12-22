@@ -1,92 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { tick, tooltipStyle } from "@/components/ActivityCharts";
+import { LoadError, Loading } from "@/components/Notice";
+import { shortDate } from "@/lib/review-view";
+import { useApi } from "@/lib/use-api";
 
-interface TrendPoint {
-  problemId: string;
+interface Point {
   problemName: string;
   runtime: number | null;
   memory: number | null;
   submittedAt: string;
 }
 
-export function PerformanceChart() {
-  const [data, setData] = useState<TrendPoint[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/analytics/performance?limit=50")
-      .then((res) => res.json())
-      .then((json) => {
-        const trends = (json.trends ?? []).reverse();
-        setData(trends);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
-
-  const chartData = data.map((d) => ({
-    name: d.problemName.slice(0, 20),
-    runtime: d.runtime ?? 0,
-    memory: d.memory ?? 0,
-  }));
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Performance Trends</CardTitle>
-        </CardHeader>
-        <CardContent className="h-64 flex items-center justify-center">
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (chartData.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Performance Trends</CardTitle>
-        </CardHeader>
-        <CardContent className="h-64 flex items-center justify-center">
-          <p className="text-sm text-muted-foreground">No performance data yet</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
+// Runtime and memory have different units, so each gets its own chart.
+function Trend({ points, field, unit, title }: { points: Point[]; field: "runtime" | "memory"; unit: string; title: string }) {
+  const values = points.map((p) => p[field]).filter((v): v is number => v !== null);
+  if (!values.length) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium">Performance Trends (Accepted)</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={260}>
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.2)" />
-            <XAxis dataKey="name" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-            <YAxis yAxisId="left" tick={{ fontSize: 10 }} label={{ value: "ms", angle: -90, position: "insideLeft", fontSize: 10 }} />
-            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10 }} label={{ value: "MB", angle: 90, position: "insideRight", fontSize: 10 }} />
-            <Tooltip contentStyle={{ borderRadius: "8px", fontSize: "12px" }} />
-            <Legend wrapperStyle={{ fontSize: "12px" }} />
-            <Line yAxisId="left" type="monotone" dataKey="runtime" name="Runtime (ms)" stroke="#ffa116" strokeWidth={2} dot={false} />
-            <Line yAxisId="right" type="monotone" dataKey="memory" name="Memory (MB)" stroke="#00b8a3" strokeWidth={2} dot={false} />
+    <div>
+      <h3 className="font-semibold">{title}</h3>
+      <div className="mt-2" role="img" aria-label={`${title} for the last ${values.length} accepted solutions, from ${Math.min(...values)} to ${Math.max(...values)} ${unit}.`}>
+        <ResponsiveContainer width="100%" height={200}>
+          <LineChart data={points.map((p, i) => ({ ...p, i }))} syncId="performance" margin={{ top: 8, right: 8, bottom: 0, left: -16 }} accessibilityLayer={false}>
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="i" tickFormatter={(i: number) => (points[i] ? shortDate(points[i].submittedAt) : "")} tick={tick} tickLine={false} axisLine={{ stroke: "var(--input)" }} minTickGap={40} />
+            <YAxis tick={tick} tickLine={false} axisLine={false} />
+            <Tooltip
+              {...tooltipStyle}
+              cursor={{ stroke: "var(--input)" }}
+              labelFormatter={(i) => { const p = points[Number(i)]; return p ? `${p.problemName}, ${shortDate(p.submittedAt)}` : ""; }}
+              formatter={(value) => [`${value} ${unit}`, title]}
+            />
+            <Line type="linear" dataKey={field} stroke="var(--primary)" strokeWidth={2} dot={false} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
+  );
+}
+
+export function PerformanceChart() {
+  const { data, error, loading, retry } = useApi<{ trends: Point[] }>("/api/analytics/performance?limit=50");
+  const points = [...(data?.trends ?? [])].reverse();
+  return (
+    <section aria-labelledby="performance-heading">
+      <h2 id="performance-heading" className="text-2xl">Runtime and memory</h2>
+      <p className="mt-1 text-muted-foreground">Your last 50 accepted solutions, oldest first.</p>
+      <div className="mt-4">
+        {error ? <LoadError error={error} what="runtime and memory" onRetry={retry} /> : loading ? <Loading className="h-56">Loading runtime and memory…</Loading>
+          : points.length === 0 ? <p className="text-muted-foreground">Accepted solutions with a runtime appear here.</p> : (
+            <div className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+              <Trend points={points} field="runtime" unit="ms" title="Runtime (ms)" />
+              <Trend points={points} field="memory" unit="MB" title="Memory (MB)" />
+            </div>
+          )}
+      </div>
+    </section>
   );
 }

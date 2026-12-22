@@ -1,128 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { LoadError, Loading } from "@/components/Notice";
+import { calendarWeeks, type DayCell } from "@/lib/calendar";
+import { plural } from "@/lib/review-view";
+import { useApi } from "@/lib/use-api";
 
-interface DayCell {
-  date: string;
-  count: number;
-  level: 0 | 1 | 2 | 3 | 4;
-}
+const scrollToToday = (el: HTMLDivElement | null) => { if (el) el.scrollLeft = el.scrollWidth; };
+const longDate = (date: string) =>
+  new Date(date).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 
 export function CalendarHeatmap() {
-  const [cells, setCells] = useState<DayCell[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/analytics/heatmap")
-      .then((res) => res.json())
-      .then((json) => {
-        const heatmap: Record<string, number> = json.heatmap ?? {};
-        const today = new Date();
-        const yearAgo = new Date(today);
-        yearAgo.setDate(yearAgo.getDate() - 364);
-
-        const cells: DayCell[] = [];
-        const cursor = new Date(yearAgo);
-        while (cursor <= today) {
-          const key = cursor.toISOString().split("T")[0];
-          const count = heatmap[key] ?? 0;
-          let level: DayCell["level"] = 0;
-          if (count > 0) level = count >= 5 ? 4 : count >= 3 ? 3 : count >= 2 ? 2 : 1;
-          cells.push({ date: key, count, level });
-          cursor.setDate(cursor.getDate() + 1);
-        }
-        setCells(cells);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
-
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Activity (Last 12 Months)</CardTitle>
-        </CardHeader>
-        <CardContent className="h-40 flex items-center justify-center">
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (cells.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Activity (Last 12 Months)</CardTitle>
-        </CardHeader>
-        <CardContent className="h-40 flex items-center justify-center">
-          <p className="text-sm text-muted-foreground">No activity yet</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const weeks: DayCell[][] = [];
-  for (let i = 0; i < cells.length; i += 7) {
-    weeks.push(cells.slice(i, i + 7));
-  }
-
-  const levelColors = [
-    "bg-zinc-100 dark:bg-zinc-800",
-    "bg-green-200 dark:bg-green-900",
-    "bg-green-400 dark:bg-green-700",
-    "bg-green-500 dark:bg-green-500",
-    "bg-green-600 dark:bg-green-400",
-  ];
-
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const { data, error, loading, retry } = useApi<{ heatmap: Record<string, number> }>("/api/analytics/heatmap");
+  const [hover, setHover] = useState<DayCell | null>(null);
+  const weeks = calendarWeeks(data?.heatmap ?? {});
+  const active = weeks.flatMap((w) => w.days).filter((d): d is DayCell => !!d && d.count > 0);
+  const total = active.reduce((sum, d) => sum + d.count, 0);
+  const summary = `${plural(total, "attempt")} on ${plural(active.length, "day")} in the last 12 months`;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium">Activity (Last 12 Months)</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex gap-1">
-          <div className="flex flex-col gap-[3px] pt-5">
-            {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((day, i) => (
-              <span key={i} className="h-[10px] text-[8px] text-muted-foreground">
-                {day}
-              </span>
-            ))}
-          </div>
-          <div className="overflow-x-auto">
-            <div className="flex gap-[3px]">
+    <section aria-labelledby="activity-heading">
+      <h2 id="activity-heading" className="text-2xl">Activity</h2>
+      {error ? <div className="mt-4"><LoadError error={error} what="activity" onRetry={retry} /></div> : loading ? <Loading className="mt-4 h-44">Loading activity…</Loading> : (
+        <>
+          <p className="mt-1 text-muted-foreground">
+            {hover ? `${longDate(hover.date)}: ${plural(hover.count, "attempt")}` : `${summary}.`}
+          </p>
+          <div className="mt-4 flex gap-2">
+            <div aria-hidden className="grid shrink-0 grid-rows-7 gap-[3px] pt-5 text-xs leading-[14px] text-muted-foreground">
+              {["Mon", "", "Wed", "", "Fri", "", "Sun"].map((d, i) => <span key={i} className="h-3.5">{d}</span>)}
+            </div>
+            <div ref={scrollToToday} tabIndex={0} role="img" aria-label={summary} className="flex gap-[3px] overflow-x-auto pb-2" onMouseLeave={() => setHover(null)}>
               {weeks.map((week, wi) => (
-                <div key={wi} className="flex flex-col gap-[3px]">
-                  {week.map((cell) => (
-                    <div
-                      key={cell.date}
-                      className={`h-[10px] w-[10px] rounded-sm ${levelColors[cell.level]}`}
-                      title={`${cell.date}: ${cell.count} submission(s)`}
-                    />
-                  ))}
+                <div key={wi} className="w-3.5 shrink-0">
+                  <span className="block h-5 text-xs whitespace-nowrap text-muted-foreground">{week.label}</span>
+                  <div className="grid gap-[3px]">
+                    {week.days.map((d, i) => d ? (
+                      <span key={d.date} className="size-3.5 rounded-[3px]" style={{ background: `var(--heat-${d.level})` }} onMouseEnter={() => setHover(d)} />
+                    ) : <span key={i} className="size-3.5" />)}
+                  </div>
                 </div>
               ))}
             </div>
-            <div className="mt-1 flex gap-[3px] text-[8px] text-muted-foreground">
-              {months.map((m) => (
-                <span key={m} className="w-[calc(10px*4.3)]">{m}</span>
-              ))}
-            </div>
           </div>
-        </div>
-        <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
-          <span>Less</span>
-          {levelColors.map((color, i) => (
-            <div key={i} className={`h-3 w-3 rounded-sm ${color}`} />
-          ))}
-          <span>More</span>
-        </div>
-      </CardContent>
-    </Card>
+          <div aria-hidden className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">
+            <span className="mr-1">Fewer</span>
+            {[0, 1, 2, 3, 4].map((l) => <span key={l} className="size-3.5 rounded-[3px]" style={{ background: `var(--heat-${l})` }} />)}
+            <span className="ml-1">More</span>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
-
