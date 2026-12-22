@@ -1,56 +1,16 @@
 "use client";
 
-import { day, DAYS } from "@/lib/schedule";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { StageDots } from "@/components/StageDots";
+import { Check, Search } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Difficulty } from "@/components/Difficulty";
+import { NoteEditor } from "@/components/NoteEditor";
+import { cn } from "@/lib/utils";
+import { DAYS } from "@/lib/schedule";
+import { daysLate, plural, reviewStops, shortDate, type ReviewItem } from "@/lib/review-view";
 
-export interface ReviewItem {
-  id: string;
-  titleSlug: string;
-  problemName: string;
-  url: string;
-  difficulty: "Easy" | "Medium" | "Hard";
-  stage: number;
-  mastered: boolean;
-  note: string | null;
-  lcNote: string | null;
-  owner: "me" | "friend";
-  firstSolvedAt: string;
-  lastSolvedAt: string;
-  nextReviewAt: string | null;
-}
-
-const INTERVALS = DAYS;
-const NOTE_MAX = 300;
-
-function fmt(d: Date): string {
-  return d.toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", month: "short", day: "numeric", year: "numeric" });
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
-}
-
-// Column i shows: "Done" for completed stages, the stored nextReviewAt for
-// the current stage (bold), and a projection for later stages assuming each
-// review is done exactly on its due date.
-function stageDates(item: ReviewItem): string[] {
-  if (item.mastered || !item.nextReviewAt) return INTERVALS.map(() => "Done");
-
-  const next = new Date(item.nextReviewAt);
-  return INTERVALS.map((_, i) => {
-    if (i < item.stage) return "Done";
-    if (i === item.stage) return fmt(next);
-    return fmt(new Date(Math.max(
-      +addDays(new Date(item.firstSolvedAt), INTERVALS[i]),
-      +addDays(next, i - item.stage)
-    )));
-  });
-}
+const PAGE = 20;
 
 interface Props {
   reviews: ReviewItem[];
@@ -58,10 +18,17 @@ interface Props {
   onOwnerChanged: (id: string, owner: "me" | "friend") => void;
 }
 
+const FILTERS = [
+  { key: "all", label: "All", match: () => true },
+  ...DAYS.map((d, i) => ({ key: String(d), label: `Day ${d} next`, match: (r: ReviewItem) => !r.mastered && r.stage === i })),
+  { key: "mastered", label: "Mastered", match: (r: ReviewItem) => r.mastered },
+];
+
 export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Props) {
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const [saving, setSaving] = useState(false);
   const [ownerSavingId, setOwnerSavingId] = useState<string | null>(null);
 
   const setOwner = async (r: ReviewItem, owner: "me" | "friend") => {
@@ -73,221 +40,144 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ owner }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error();
       onOwnerChanged(r.id, owner);
-      toast.success(owner === "me" ? "Marked as yours" : "Marked as friend's");
+      toast.success(owner === "me" ? "Marked as yours" : "Marked as friend’s");
     } catch {
-      toast.error("Couldn't update owner. Try again.");
+      toast.error("Couldn’t change the owner. Try again.");
     } finally {
       setOwnerSavingId(null);
     }
   };
 
-  const today = day();
-  const showOwner = reviews.some(r => r.owner === "friend");
-
-  const startEdit = (r: ReviewItem) => {
-    setEditingId(r.id);
-    setDraft(r.note ?? "");
-  };
-
-  const cancelEdit = () => {
-    setEditingId(null);
-    setDraft("");
-  };
-
-  const saveNote = async (id: string) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/reviews/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: draft }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      onNoteSaved(id, json.review?.note ?? null);
-      toast.success(draft.trim() ? "Note saved" : "Note cleared");
-      cancelEdit();
-    } catch {
-      toast.error("Couldn't save note. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (reviews.length === 0) {
-    return (
-      <div className="rounded-lg border p-8 text-center text-muted-foreground">
-        No solved problems yet. Solve a problem on LeetCode to start your review schedule.
-      </div>
-    );
-  }
+  const showOwner = reviews.some((r) => r.owner === "friend");
+  const active = FILTERS.find((f) => f.key === filter)!;
+  const needle = query.trim().toLowerCase();
+  const matches = reviews.filter((r) => active.match(r) && r.problemName.toLowerCase().includes(needle));
+  const visible = matches.slice(0, limit);
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b bg-muted/50">
-            <th className="px-4 py-3 font-medium">Problem</th>
-            <th className="px-4 py-3 font-medium">Difficulty</th>
-            <th className="px-4 py-3 font-medium">Progress</th>
-            <th className="px-4 py-3 font-medium">1st Review (+7d)</th>
-            <th className="px-4 py-3 font-medium">2nd Review (+14d)</th>
-            <th className="px-4 py-3 font-medium">3rd Review (+21d)</th>
-            <th className="px-4 py-3 font-medium">Status</th>
-            {showOwner && <th className="px-4 py-3 font-medium">Owner</th>}
-            <th className="min-w-56 px-4 py-3 font-medium">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {reviews.map((r) => {
-            const dates = stageDates(r);
-            const overdue =
-              !r.mastered && r.nextReviewAt !== null && day(r.nextReviewAt) < today;
-            const isEditing = editingId === r.id;
-            return (
-              <tr
-                key={r.id}
-                className={`border-b last:border-0 hover:bg-muted/30 ${
-                  overdue ? "border-l-2 border-l-primary" : ""
-                }`}
-              >
-                <td className="px-4 py-3">
-                  <a
-                    href={r.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium hover:underline"
-                  >
-                    {r.problemName}
-                  </a>
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`text-xs font-medium ${
-                    r.difficulty === "Easy" ? "text-lc-easy" : r.difficulty === "Medium" ? "text-lc-medium" : "text-lc-hard"
-                  }`}>
-                    {r.difficulty}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <StageDots stage={r.stage} mastered={r.mastered} />
-                </td>
-                {dates.map((d, i) => (
-                  <td
-                    key={i}
-                    className={`px-4 py-3 tabular-nums ${!r.mastered && i === r.stage ? "font-semibold" : ""}`}
-                  >
-                    {d}
+    <section aria-labelledby="schedule-heading">
+      <h2 id="schedule-heading" className="text-3xl">Full schedule</h2>
+      <p className="mt-2 max-w-prose text-muted-foreground">
+        Reviews fall 7, 14 and 21 days after your first accepted solution. Dates use India time.
+      </p>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Filter by next review" className="flex flex-wrap gap-1">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              onClick={() => { setFilter(f.key); setLimit(PAGE); }}
+              className={cn(
+                "h-10 cursor-pointer rounded-lg px-3 font-semibold hover:bg-muted",
+                filter === f.key && "bg-primary text-primary-foreground hover:bg-primary",
+              )}
+            >
+              {f.label} <span className="font-normal tabular-nums">{reviews.filter(f.match).length}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative w-full sm:w-64">
+          <span className="sr-only">Search problems</span>
+          <Search aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }}
+            placeholder="Search problems"
+            className="h-10 w-full rounded-lg border border-input bg-card pr-3 pl-9 placeholder:text-muted-foreground"
+          />
+        </label>
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="mt-6 border-y py-6">
+          {needle ? `No problem matches “${query.trim()}” here.` : "No problems at this step yet."}
+        </p>
+      ) : (
+        // Explicit roles keep the table readable to assistive tech when the
+        // rows switch to a stacked grid on small screens.
+        <table role="table" className="mt-5 block w-full text-left lg:table">
+          <thead role="rowgroup" className="sr-only lg:not-sr-only lg:table-header-group">
+            <tr role="row" className="border-b-2 border-foreground">
+              <th role="columnheader" className="py-2.5 pr-4 font-semibold">Problem</th>
+              {DAYS.map((d) => <th role="columnheader" key={d} className="py-2.5 pr-4 font-semibold">Day {d}</th>)}
+              {showOwner && <th role="columnheader" className="py-2.5 pr-4 font-semibold">Owner</th>}
+              <th role="columnheader" className="w-[30%] py-2.5 font-semibold">Note</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup" className="block border-t lg:table-row-group lg:border-0">
+            {visible.map((r) => {
+              const late = r.mastered ? 0 : daysLate(r);
+              return (
+                <tr role="row" key={r.id} className="grid grid-cols-3 gap-x-4 gap-y-3 border-b py-4 lg:table-row lg:py-0">
+                  <td role="cell" className="col-span-3 lg:py-3.5 lg:pr-6 lg:align-top">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-input underline-offset-4 hover:decoration-2 hover:decoration-primary">
+                      {r.problemName}
+                    </a>
+                    <span className="mt-0.5 flex flex-wrap gap-x-3 text-muted-foreground">
+                      <Difficulty value={r.difficulty} />
+                      {r.mastered && <span>Mastered</span>}
+                    </span>
                   </td>
-                ))}
-                <td className="px-4 py-3">
-                  {r.mastered ? (
-                    <Badge variant="outline" className="text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
-                      Mastered
-                    </Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">In progress</span>
-                  )}
-                </td>
-                {showOwner && <td className="px-4 py-3">
-                  <div
-                    role="group"
-                    aria-label={`Owner of ${r.problemName}`}
-                    className="flex w-fit rounded-md border p-0.5"
-                  >
-                    {(["me", "friend"] as const).map((o) => (
-                      <button
-                        key={o}
-                        type="button"
-                        aria-pressed={r.owner === o}
-                        disabled={ownerSavingId === r.id}
-                        onClick={() => setOwner(r, o)}
-                        className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
-                          r.owner === o
-                            ? "bg-primary text-primary-foreground"
-                            : "text-muted-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {o === "me" ? "Mine" : "Friend"}
-                      </button>
-                    ))}
-                  </div>
-                </td>}
-                <td className="px-4 py-3 align-top">
-                  {r.lcNote && (
-                    <p
-                      title={r.lcNote}
-                      className="mb-1 max-w-64 truncate text-xs italic text-muted-foreground"
-                    >
-                      LC · {r.lcNote}
-                    </p>
-                  )}
-                  {isEditing ? (
-                    <div className="space-y-1.5">
-                      <Textarea
-                        autoFocus
-                        value={draft}
-                        maxLength={NOTE_MAX}
-                        rows={3}
-                        aria-label={`Note for ${r.problemName}`}
-                        placeholder="Approach, pitfalls, pattern…"
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") cancelEdit();
-                          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveNote(r.id);
-                        }}
-                        className="min-w-52 text-xs"
-                      />
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {draft.length}/{NOTE_MAX}
+                  {reviewStops(r).map((s) => (
+                    <td role="cell" key={s.day} className="lg:py-3.5 lg:pr-4 lg:align-top">
+                      <span aria-hidden className="block text-sm text-muted-foreground lg:hidden">Day {s.day}</span>
+                      {s.state === "done" ? (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground"><Check aria-hidden className="size-4" /> Done</span>
+                      ) : (
+                        <span className={cn("block whitespace-nowrap tabular-nums", s.state === "next" ? "font-semibold" : "text-muted-foreground", s.state === "next" && late > 0 && "text-late")}>
+                          {shortDate(s.date!)}
+                          {s.state === "next" && late > 0 && <span className="block text-sm">{plural(late, "day")} late</span>}
                         </span>
-                        <div className="flex gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 px-2 text-xs"
-                            onClick={cancelEdit}
-                            disabled={saving}
+                      )}
+                    </td>
+                  ))}
+                  {showOwner && (
+                    <td role="cell" className="col-span-3 lg:py-3 lg:pr-4 lg:align-top">
+                      <div role="group" aria-label={`Owner of ${r.problemName}`} className="flex w-fit rounded-lg border border-input p-0.5">
+                        {(["me", "friend"] as const).map((o) => (
+                          <button
+                            key={o}
+                            type="button"
+                            aria-pressed={r.owner === o}
+                            disabled={ownerSavingId === r.id}
+                            onClick={() => setOwner(r, o)}
+                            className={cn("h-8 cursor-pointer rounded-md px-2.5 text-sm font-semibold hover:bg-muted", r.owner === o && "bg-primary text-primary-foreground hover:bg-primary")}
                           >
-                            Cancel
-                          </Button>
-                          <Button
-                            size="sm"
-                            className="h-8 px-3 text-xs active:scale-[0.98]"
-                            onClick={() => saveNote(r.id)}
-                            disabled={saving}
-                          >
-                            {saving ? "Saving…" : "Save"}
-                          </Button>
-                        </div>
+                            {o === "me" ? "Mine" : "Friend"}
+                          </button>
+                        ))}
                       </div>
-                    </div>
-                  ) : r.note ? (
-                    <button
-                      onClick={() => startEdit(r)}
-                      title={r.note}
-                      className="max-w-64 truncate text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                    >
-                      {r.note}
-                    </button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 px-2 text-xs text-muted-foreground"
-                      onClick={() => startEdit(r)}
-                    >
-                      + Add note
-                    </Button>
+                    </td>
                   )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  <td role="cell" className="col-span-3 min-w-0 lg:py-3 lg:align-top">
+                    {editingId === r.id ? (
+                      <NoteEditor item={r} onSaved={onNoteSaved} onClose={() => setEditingId(null)} />
+                    ) : (
+                      <div className="space-y-1">
+                        {r.note && <p className="break-words">{r.note}</p>}
+                        {r.lcNote && <p className="line-clamp-3 break-words text-muted-foreground" title={r.lcNote}>From LeetCode: {r.lcNote}</p>}
+                        <Button data-note-button size="sm" variant="ghost" className="-ml-3 text-primary" onClick={() => setEditingId(r.id)}>
+                          {r.note ? "Edit note" : "Add note"}<span className="sr-only"> for {r.problemName}</span>
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {matches.length > limit && (
+        <Button variant="outline" className="mt-5" onClick={() => setLimit(limit + PAGE)}>
+          Show {Math.min(PAGE, matches.length - limit)} more of {matches.length - limit}
+        </Button>
+      )}
+    </section>
   );
 }

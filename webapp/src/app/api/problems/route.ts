@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     const to = searchParams.get("to");
     const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get("limit") ?? "500", 10)));
 
-    const where: any = { userId: session.user.id };
+    const where: Prisma.SubmissionWhereInput = { userId: session.user.id };
     if (status) where.status = status;
     if (difficulty) where.difficulty = difficulty;
     if (language) where.language = language;
