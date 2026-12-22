@@ -10,10 +10,10 @@ function reportProgress(phase, extra = {}) {
 
 // Runs inside the LeetCode page context via chrome.scripting.executeScript —
 // must stay a self-contained closure, it cannot import modules.
-function collectAcceptedSubmissions(start, end, pageSize, pageDelayMs) {
+function collectSubmissions(start, end, pageSize, pageDelayMs) {
   return (async () => {
-    const targetStartTimestamp = Math.floor(new Date(start + "T00:00:00Z").getTime() / 1000);
-    const targetEndTimestamp = Math.floor(new Date(end + "T23:59:59Z").getTime() / 1000);
+    const targetStartTimestamp = Math.floor(new Date(start + "T00:00:00+05:30").getTime() / 1000);
+    const targetEndTimestamp = Math.floor(new Date(end + "T23:59:59+05:30").getTime() / 1000);
 
     const getCsrfToken = () => {
       const match = document.cookie.match(/csrftoken=([^;]+)/);
@@ -39,7 +39,7 @@ function collectAcceptedSubmissions(start, end, pageSize, pageDelayMs) {
     }
 
     let offset = 0;
-    const acceptedProblems = new Map();
+    const attempts = [];
 
     while (true) {
       const response = await fetch(`https://leetcode.com/api/submissions/?offset=${offset}&limit=${pageSize}`, {
@@ -58,8 +58,8 @@ function collectAcceptedSubmissions(start, end, pageSize, pageDelayMs) {
           break;
         }
         if (sub.timestamp > targetEndTimestamp) continue;
-        if (sub.status_display === "Accepted" && !acceptedProblems.has(sub.title_slug)) {
-          acceptedProblems.set(sub.title_slug, sub);
+        if (sub.title_slug && sub.status_display && sub.status_display !== "Pending") {
+          attempts.push(sub);
         }
       }
 
@@ -71,7 +71,7 @@ function collectAcceptedSubmissions(start, end, pageSize, pageDelayMs) {
     // Batch-fetch the user's own LeetCode problem notes (20 slugs per
     // aliased GraphQL request) so they can be shown next to submissions.
     const noteMap = {};
-    const slugs = [...acceptedProblems.keys()];
+    const slugs = [...new Set(attempts.filter(s => s.status_display === "Accepted").map(s => s.title_slug))];
     for (let i = 0; i < slugs.length; i += 20) {
       const chunk = slugs.slice(i, i + 20);
       const query =
@@ -101,14 +101,18 @@ function collectAcceptedSubmissions(start, end, pageSize, pageDelayMs) {
     }
 
     const results = [];
-    for (const [slug, sub] of acceptedProblems) {
+    for (const sub of attempts) {
+      const slug = sub.title_slug;
       results.push({
         problemId: String(sub.question_id ?? 0),
         problemName: sub.title,
         titleSlug: slug,
         difficulty: diffMap[slug] || "Medium",
         language: sub.lang || "Unknown",
-        status: "Accepted",
+        submissionId: sub.id ? String(sub.id) : undefined,
+        status: ["Accepted", "Wrong Answer", "Time Limit Exceeded", "Memory Limit Exceeded",
+          "Runtime Error", "Compile Error", "Output Limit Exceeded"].includes(sub.status_display)
+          ? sub.status_display : "Rejected",
         // LeetCode's submission list includes the solution source; pass it
         // through so the server can commit it to the user's GitHub repo.
         ...(sub.code ? { code: String(sub.code).slice(0, 100000) } : {}),
@@ -136,7 +140,7 @@ export async function syncHistoryFromLeetCode(tabId, startDate, endDate) {
     const [execResult] = await chrome.scripting.executeScript({
       target: { tabId },
       args: [startDate, endDate, HISTORY_PAGE_SIZE, HISTORY_PAGE_DELAY_MS],
-      func: collectAcceptedSubmissions,
+      func: collectSubmissions,
     });
 
     const result = execResult.result;
@@ -148,7 +152,7 @@ export async function syncHistoryFromLeetCode(tabId, startDate, endDate) {
 
     const problems = result.data;
     if (!problems || problems.length === 0) {
-      reportProgress("complete", { synced: 0, message: `No accepted submissions found between ${startDate} and ${endDate}.` });
+      reportProgress("complete", { synced: 0, message: `No submissions found between ${startDate} and ${endDate}.` });
       return;
     }
 

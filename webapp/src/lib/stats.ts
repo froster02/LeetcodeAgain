@@ -1,3 +1,4 @@
+import { day } from "./schedule";
 import { prisma } from "@/lib/prisma";
 
 export async function recalculateUserStats(userId: string): Promise<void> {
@@ -10,14 +11,14 @@ export async function recalculateUserStats(userId: string): Promise<void> {
         { titleSlug: { startsWith: "srs-", mode: "insensitive" as const } },
       ],
     },
-    select: { problemId: true, status: true, difficulty: true, submittedAt: true },
+    select: { titleSlug: true, status: true, difficulty: true, submittedAt: true },
     orderBy: { submittedAt: "asc" },
   });
 
   const acceptedSubmissions = submissions.filter((s) => s.status === "Accepted");
   const uniqueAccepted = new Map<string, typeof acceptedSubmissions[0]>();
   for (const s of acceptedSubmissions) {
-    const key = `${s.problemId}`;
+    const key = s.titleSlug;
     if (!uniqueAccepted.has(key)) {
       uniqueAccepted.set(key, s);
     }
@@ -31,7 +32,7 @@ export async function recalculateUserStats(userId: string): Promise<void> {
 
   // Streak calculation
   const acceptedDates = acceptedSubmissions
-    .map((s) => s.submittedAt.toISOString().split("T")[0])
+    .map((s) => day(s.submittedAt))
     .filter((date, index, self) => self.indexOf(date) === index)
     .sort();
 
@@ -73,10 +74,8 @@ function calculateStreaks(dates: string[]): { currentStreak: number; longestStre
     return { currentStreak: 0, longestStreak: 0, lastSubmissionDate: null };
   }
 
-  const today = new Date().toISOString().split("T")[0];
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split("T")[0];
+  const today = day();
+  const yesterdayStr = day(new Date(Date.now() - 86400000));
 
   let currentStreak = 0;
   let longestStreak = 0;
@@ -127,7 +126,7 @@ export async function getSubmissionHeatmap(userId: string, from?: Date, to?: Dat
 
   const heatmap: Record<string, number> = {};
   for (const s of submissions) {
-    const date = s.submittedAt.toISOString().split("T")[0];
+    const date = day(s.submittedAt);
     heatmap[date] = (heatmap[date] || 0) + 1;
   }
   return heatmap;
@@ -153,7 +152,7 @@ export async function getMonthlyActivity(userId: string): Promise<{ month: strin
   });
   const counts: Record<string, number> = {};
   for (const s of rows) {
-    const month = s.submittedAt.toISOString().slice(0, 7);
+    const month = day(s.submittedAt).slice(0, 7);
     counts[month] = (counts[month] || 0) + 1;
   }
   return Object.entries(counts)

@@ -1,3 +1,4 @@
+import { attemptId } from "@/lib/schedule";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recalculateUserStats } from "@/lib/stats";
@@ -8,6 +9,7 @@ import { getUserIdFromRequest } from "@/lib/request-auth";
 import { z } from "zod";
 
 const syncItemSchema = z.object({
+  submissionId: z.string().regex(/^\d{1,30}$/).optional(),
   problemId: z.string().min(1),
   problemName: z.string().min(1),
   titleSlug: z.string().min(1),
@@ -38,7 +40,7 @@ const syncBodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const limit = rateLimitResponse(request, 5, 60 * 1000);
+  const limit = rateLimitResponse(request, 60, 60 * 1000);
   if (!limit.success && limit.response) return limit.response;
 
   const userId = await getUserIdFromRequest(request);
@@ -71,34 +73,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, created: 0, skipped: 0 });
     }
 
-    // Batch dedup: fetch all existing submissions for this user in one query,
-    // then diff in memory rather than one findFirst per item.
-    const problemIds = [...new Set(items.map((i) => i.problemId))];
-    const earliest = items.reduce<Date>((min, i) => {
-      const d = i.submittedAt ? new Date(i.submittedAt) : new Date();
-      return d < min ? d : min;
-    }, new Date());
-    const windowStart = new Date(earliest.getTime() - 5 * 60 * 1000);
-
-    const existing = await prisma.submission.findMany({
-      where: { userId, problemId: { in: problemIds }, submittedAt: { gte: windowStart } },
-      select: { problemId: true, submittedAt: true },
+    // Older clients stored random row IDs. Match these by exact attempt
+    // second, slug and verdict when importing historical records.
+    const legacy = await prisma.submission.findMany({
+      where: { userId, titleSlug: { in: items.map(i => i.titleSlug) }, id: { startsWith: "c" , not: { startsWith: userId + "-" } } },
+      select: { titleSlug: true, submittedAt: true, status: true },
     });
-
-    // Build a Set of "problemId:timestamp-bucket" keys for O(1) lookup
-    const existingKeys = new Set(
-      existing.map((e) => `${e.problemId}:${Math.floor(e.submittedAt.getTime() / (5 * 60 * 1000))}`)
-    );
-
-    const toCreate = items.filter((item) => {
-      const ts = item.submittedAt ? new Date(item.submittedAt) : new Date();
-      const bucket = Math.floor(ts.getTime() / (5 * 60 * 1000));
-      return !existingKeys.has(`${item.problemId}:${bucket}`);
-    });
-
-    if (toCreate.length > 0) {
-      await prisma.submission.createMany({
-        data: toCreate.map((item) => ({
+    const keys = new Set(legacy.map(r => [r.titleSlug, r.status, Math.floor(+r.submittedAt / 1000)].join(":")));
+    const toCreate = await prisma.submission.createManyAndReturn({
+        data: items.filter(i => !i.submittedAt || !keys.has([i.titleSlug, i.status, Math.floor(Date.parse(i.submittedAt) / 1000)].join(":"))).map((item) => ({
+          id: attemptId(userId, item),
           userId,
           problemId: item.problemId,
           problemName: item.problemName,
@@ -112,10 +96,9 @@ export async function POST(request: Request) {
         })),
         skipDuplicates: true,
       });
-    }
 
+    await recalculateReviewsFromHistory(userId, [...new Set(items.map(i => i.titleSlug))]);
     await recalculateUserStats(userId);
-    await recalculateReviewsFromHistory(userId);
 
     // Attach imported LeetCode notes to the matching review rows. Uses all
     // synced items (not just newly created) so a re-sync refreshes notes.

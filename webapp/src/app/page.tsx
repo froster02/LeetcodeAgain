@@ -19,8 +19,7 @@ export default async function Home() {
             LeetTracker02
           </h1>
           <p className="mt-4 text-lg text-muted-foreground">
-            Automatically track your LeetCode submissions and visualize your progress
-            with rich analytics. Build a consistent coding habit.
+            Sign in to your own dashboard. Track LeetCode attempts and revisit each problem on days 7, 14 and 21.
           </p>
           <div className="mt-8 flex justify-center gap-4">
             <form
@@ -40,6 +39,9 @@ export default async function Home() {
               </button>
             </form>
           </div>
+          <p className="mt-4 text-xs text-muted-foreground">
+            GitHub will request repository access to back up accepted solutions in your leettracker02 repository.
+          </p>
           <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-3">
             <div className="rounded-lg border p-4 text-left">
               <h3 className="font-semibold">Auto Capture</h3>
@@ -54,9 +56,9 @@ export default async function Home() {
               </p>
             </div>
             <div className="rounded-lg border p-4 text-left">
-              <h3 className="font-semibold">Secure & Scalable</h3>
+              <h3 className="font-semibold">Daily reviews</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                GitHub OAuth for auth, encrypted API keys for the extension, and rate limiting.
+                Start with your oldest due problem and get a morning reminder in Chrome.
               </p>
             </div>
           </div>

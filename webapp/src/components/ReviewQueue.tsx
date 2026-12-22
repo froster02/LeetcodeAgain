@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { day, DAYS } from "@/lib/schedule";
+import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StageDots } from "@/components/StageDots";
@@ -15,7 +16,7 @@ const DIFFICULTY_COLORS: Record<string, string> = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function dueText(nextReviewAt: string, today: string): { label: string; overdue: boolean } {
-  const dueDay = nextReviewAt.split("T")[0];
+  const dueDay = day(nextReviewAt);
   if (dueDay === today) return { label: "due today", overdue: false };
   const days = Math.round(
     (new Date(today).getTime() - new Date(dueDay).getTime()) / DAY_MS
@@ -24,11 +25,12 @@ function dueText(nextReviewAt: string, today: string): { label: string; overdue:
 }
 
 export function ReviewQueue({ reviews }: { reviews: ReviewItem[] }) {
-  const today = new Date().toISOString().split("T")[0];
+  const today = day();
+  const [expanded, setExpanded] = useState(false);
 
   const dueProblems = useMemo(() => {
     return reviews
-      .filter((r) => !r.mastered && r.nextReviewAt && r.nextReviewAt.split("T")[0] <= today)
+      .filter((r) => !r.mastered && r.nextReviewAt && day(r.nextReviewAt) <= today)
       .sort(
         (a, b) =>
           new Date(a.nextReviewAt!).getTime() - new Date(b.nextReviewAt!).getTime()
@@ -36,13 +38,13 @@ export function ReviewQueue({ reviews }: { reviews: ReviewItem[] }) {
   }, [reviews, today]);
 
   const overdueCount = useMemo(
-    () => dueProblems.filter((r) => r.nextReviewAt!.split("T")[0] < today).length,
+    () => dueProblems.filter((r) => day(r.nextReviewAt!) < today).length,
     [dueProblems, today]
   );
 
   const nextUpcoming = useMemo(() => {
     const upcoming = reviews
-      .filter((r) => !r.mastered && r.nextReviewAt && r.nextReviewAt.split("T")[0] > today)
+      .filter((r) => !r.mastered && r.nextReviewAt && day(r.nextReviewAt) > today)
       .sort(
         (a, b) =>
           new Date(a.nextReviewAt!).getTime() - new Date(b.nextReviewAt!).getTime()
@@ -73,13 +75,13 @@ export function ReviewQueue({ reviews }: { reviews: ReviewItem[] }) {
             <p className="text-sm font-medium">Nothing due today 🎉</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {nextUpcoming
-                ? `Next review ${new Date(nextUpcoming).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.`
+                ? `Next review ${new Date(nextUpcoming).toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", month: "short", day: "numeric" })}.`
                 : "Solve a problem on LeetCode to start your review schedule."}
             </p>
           </div>
         ) : (
           <div className="space-y-2">
-            {dueProblems.slice(0, 20).map((r) => {
+            {dueProblems.slice(0, expanded ? undefined : 3).map((r) => {
               const due = dueText(r.nextReviewAt!, today);
               return (
                 <div
@@ -101,6 +103,7 @@ export function ReviewQueue({ reviews }: { reviews: ReviewItem[] }) {
                       <span className={DIFFICULTY_COLORS[r.difficulty]}>
                         {r.difficulty}
                       </span>
+                      <span>Day {DAYS[r.stage]}</span>
                       <StageDots stage={r.stage} mastered={false} showLabels={false} />
                       <span className={due.overdue ? "font-medium text-primary" : ""}>
                         {due.overdue && <span aria-hidden>⏰ </span>}
@@ -118,10 +121,10 @@ export function ReviewQueue({ reviews }: { reviews: ReviewItem[] }) {
                 </div>
               );
             })}
-            {dueProblems.length > 20 && (
-              <p className="text-center text-sm text-muted-foreground">
-                +{dueProblems.length - 20} more
-              </p>
+            {dueProblems.length > 3 && (
+              <button className="w-full py-2 text-sm font-medium text-primary" onClick={() => setExpanded(!expanded)}>
+                {expanded ? "Show first three" : "See all " + dueProblems.length + " reviews"}
+              </button>
             )}
           </div>
         )}

@@ -7,11 +7,13 @@ import { useSession, signIn } from "next-auth/react";
 
 interface GithubStatus {
   githubLogin: string | null;
+  emailConfigured: boolean;
   repoSyncEnabled: boolean;
 }
 
 export default function SettingsPage() {
   const { data: session } = useSession();
+  const [rebuild, setRebuild] = useState("");
   const [github, setGithub] = useState<GithubStatus | null>(null);
 
   useEffect(() => {
@@ -44,6 +46,31 @@ export default function SettingsPage() {
       <Navbar />
       <main className="mx-auto max-w-3xl px-4 py-8">
         <h1 className="mb-8 text-2xl font-bold">Settings</h1>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Daily reviews</CardTitle>
+            <CardDescription>Days 7, 14 and 21 from the first accepted submission.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <p>Chrome checks for due reviews after 9 AM IST. Keep the extension signed in and allow Chrome notifications.</p>
+            <p>Email digest · {github ? github.emailConfigured ? "Configured for 9 AM IST" : "Setup required in Vercel" : "Checking configuration"}</p>
+            <p className="text-muted-foreground">After upgrading, rebuild your review dates from saved attempts. Your notes stay in place.</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <button className="rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground"
+                disabled={rebuild === "Rebuilding…"} onClick={async () => {
+                  setRebuild("Rebuilding…");
+                  try {
+                    const response = await fetch("/api/settings/logs", { method: "POST", headers: { "x-rebuild": "reviews" } });
+                    if (!response.ok) throw new Error();
+                    setRebuild("Schedule updated.");
+                  } catch { setRebuild("Rebuild failed. Try again."); }
+                }}>Rebuild schedule</button>
+              <a className="underline underline-offset-4" href="/api/settings/logs" download>Download log with code and notes (JSON)</a>
+            </div>
+            <p role="status">{rebuild}</p>
+          </CardContent>
+        </Card>
 
         <Card className="mb-6">
           <CardHeader>

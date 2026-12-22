@@ -1,8 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { submissionSchema } from "@/lib/schemas";
 import { recalculateUserStats } from "@/lib/stats";
-import { upsertReviewOnAccepted } from "@/lib/reviews";
+import { attemptId } from "@/lib/schedule";
+import { recalculateReviewsFromHistory } from "@/lib/reviews";
 import { commitSolutionToGitHub } from "@/lib/github-sync";
 import { rateLimitResponse } from "@/lib/rate-limit";
 import { getUserIdFromRequest } from "@/lib/request-auth";
@@ -44,24 +46,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Deduplicate: check for same problem + same submittedAt (within 5 min)
     const submittedAt = data.submittedAt ? new Date(data.submittedAt) : new Date();
-    const fiveMinAgo = new Date(submittedAt.getTime() - 5 * 60 * 1000);
-
-    const existing = await prisma.submission.findFirst({
-      where: {
-        userId,
-        problemId: data.problemId,
-        submittedAt: { gte: fiveMinAgo, lte: submittedAt },
-      },
-    });
-
-    if (existing) {
-      return NextResponse.json({ success: true, id: existing.id, duplicate: true });
-    }
-
-    const submission = await prisma.submission.create({
-      data: {
+    const [submission] = await prisma.submission.createManyAndReturn({
+      skipDuplicates: true,
+      data: [{
+        id: attemptId(userId, data),
         userId,
         problemId: data.problemId,
         problemName: data.problemName,
@@ -75,22 +64,18 @@ export async function POST(request: Request) {
         code: data.code ?? null,
         url: data.url,
         submittedAt,
-      },
+      }],
     });
 
-    // Recalculate stats asynchronously (don't block response)
-    recalculateUserStats(userId).catch(console.error);
+    // Rebuild on retries too. A previous request may have stored the attempt
+    // but failed before the schedule was updated.
+    if (data.status === "Accepted") {
+      await recalculateReviewsFromHistory(userId, [data.titleSlug]);
+    }
+    await recalculateUserStats(userId);
+    if (!submission) return NextResponse.json({ success: true, duplicate: true });
 
     if (data.status === "Accepted") {
-      upsertReviewOnAccepted(userId, {
-        problemId: data.problemId,
-        problemName: data.problemName,
-        titleSlug: data.titleSlug,
-        difficulty: data.difficulty,
-        url: data.url,
-        submittedAt,
-      }).catch(console.error);
-
       commitSolutionToGitHub(userId, {
         problemName: data.problemName,
         titleSlug: data.titleSlug,
@@ -128,7 +113,7 @@ export async function GET(request: Request) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    const where: any = {
+    const where: Prisma.SubmissionWhereInput = {
       userId,
       NOT: [
         { problemId: "9999" },

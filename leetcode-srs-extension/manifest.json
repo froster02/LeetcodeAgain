@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LeetTracker02",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Auto-track LeetCode submissions, see rich analytics, and back up accepted solutions to your GitHub.",
   "permissions": [
     "storage",

@@ -1,3 +1,4 @@
+import { endOfToday } from "@/lib/schedule";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserIdFromRequest } from "@/lib/request-auth";
@@ -8,18 +9,13 @@ export async function GET(request: Request) {
   if (!limit.success && limit.response) return limit.response;
 
   const userId = await getUserIdFromRequest(request);
-  if (!userId) {
+  if (!userId || userId === "expired") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    // Anything scheduled up to the end of today (UTC) counts as due,
-    // including overdue reviews from missed days.
-    const todayUtc = new Date().toISOString().split("T")[0];
-    const endOfTodayUtc = new Date(`${todayUtc}T23:59:59.999Z`);
-
     const due = await prisma.problemReview.findMany({
-      where: { userId, mastered: false, nextReviewAt: { lte: endOfTodayUtc } },
+      where: { userId, owner: "me", mastered: false, nextReviewAt: { lte: endOfToday() } },
       orderBy: { nextReviewAt: "asc" },
       select: {
         titleSlug: true,

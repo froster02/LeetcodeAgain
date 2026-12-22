@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navbar } from "@/components/Navbar";
 import { OverviewPanel } from "@/components/OverviewPanel";
 import { HistoryTable } from "@/components/HistoryTable";
@@ -25,14 +25,6 @@ export default function DashboardPage() {
     setTab(key);
     setVisited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   };
-
-  useEffect(() => {
-    if (!session?.user) return;
-    fetch("/api/reviews/due")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => setDueCount(json?.count ?? 0))
-      .catch(() => {});
-  }, [session?.user]);
 
   if (!session?.user) {
     return (
@@ -90,7 +82,7 @@ export default function DashboardPage() {
 
         {/* Panels stay mounted once visited so switching tabs doesn't
             re-fetch or lose scroll position — just toggled with `hidden`. */}
-        <div hidden={tab !== "reviews"}>{visited.has("reviews") && <ReviewsPanel />}</div>
+        <div hidden={tab !== "reviews"}>{visited.has("reviews") && <ReviewsPanel onDue={setDueCount} />}</div>
         <div hidden={tab !== "overview"}>
           {visited.has("overview") && (
             <OverviewPanel dueCount={dueCount} onGoToReviews={() => selectTab("reviews")} />

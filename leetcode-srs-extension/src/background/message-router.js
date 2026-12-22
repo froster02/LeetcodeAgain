@@ -48,8 +48,8 @@ export function registerMessageRouter() {
     }
 
     if (request.action === ACTIONS.GET_QUEUE_STATUS) {
-      getQueue().then((queue) => {
-        sendResponse({ pending: queue.length });
+      Promise.all([getQueue(), getAuth()]).then(([queue, auth]) => {
+        sendResponse({ pending: queue.filter(item => item.userId === auth.userId).length });
       });
       return true;
     }

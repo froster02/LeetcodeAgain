@@ -123,8 +123,8 @@ render(state, els);
 refreshAuth();
 setInterval(refreshQueue, 10000);
 
-const todayStr = new Date().toISOString().split("T")[0];
-const thirtyDaysAgo = new Date();
+const todayStr = new Date(Date.now() + 330 * 60000).toISOString().split("T")[0];
+const thirtyDaysAgo = new Date(todayStr);
 thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().split("T")[0];
 

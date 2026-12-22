@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-const STAGE_LABELS = ["Stage 0", "Stage 1", "Stage 2", "Mastered"];
+const STAGE_LABELS = ["Day 7", "Day 14", "Day 21", "Mastered"];
 const STAGE_COLORS = [
   "bg-primary/40",
   "bg-primary/70",
@@ -12,8 +12,8 @@ const STAGE_COLORS = [
 ];
 const STAGE_DESCRIPTIONS = [
   "First review due 7 days after solving",
-  "Second review due 14 days later",
-  "Third review due 21 days later",
+  "Second review due 14 days after the first solve",
+  "Third review due 21 days after the first solve",
   "Completed all reviews",
 ];
 
@@ -35,7 +35,7 @@ export function StagePipeline({ problems }: { problems: Problem[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-medium">SRS Pipeline</CardTitle>
+        <CardTitle className="text-sm font-medium">Next review by milestone</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">

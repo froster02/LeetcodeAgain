@@ -53,7 +53,7 @@ model Submission {
 }
 
 // Spaced-repetition state: one row per (user, problem). stage = reviews
-// completed (0 -> due +7d, 1 -> +14d, 2 -> +21d); finishing the stage-2
+// completed (days 7, 14 and 21 from first solve); finishing the stage-2
 // review sets mastered and clears nextReviewAt.
 model ProblemReview {
   id            String    @id @default(cuid())

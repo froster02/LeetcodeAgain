@@ -1,3 +1,5 @@
+**[Personal setup and upgrade guide](PERSONAL-SETUP.md)** · Fixed review days, Chrome alerts, email and private logs.
+
 # LeetTracker02 🚀
 
 **Solve on LeetCode. See your progress on a beautiful dashboard. Get every accepted solution committed to your own GitHub repo — automatically.**
@@ -36,7 +38,7 @@
 * **Spaced-Repetition Reviews (Revising)**:
   * Solved problems are automatically scheduled for review at **7 days**, **14 days**, and **21 days**.
   * When a problem is due, it appears in the **Reviews** tab on your dashboard.
-  * Click the problem to open it, solve it again on LeetCode, and submit. The extension will automatically detect it and advance its review stage. (If you miss the review window, the schedule resets).
+  * Click the problem to open it, solve it again on LeetCode, and submit. The extension will automatically detect it and advance its review stage. Missed reviews stay due.
 
 ---
 
@@ -60,7 +62,7 @@ LeetTracker02 is a Chrome extension + a web dashboard that tracks your LeetCode 
 3. **Solve a problem** on leetcode.com and submit. The extension captures the result (status, runtime, memory, your code) and sends it to your dashboard.
 4. **Watch the dashboard update** — new history row, heatmap square, streak tick.
 5. **Check your GitHub** — an accepted solution appears as a commit in your `leettracker02` repo: `Medium/two-sum/solution.py` plus a metadata README.
-6. **Review on schedule** — the Reviews tab (and an extension notification) tells you when a problem is due for its 7/14/21-day review. Solve it again to advance it; miss the window and it resets.
+6. **Review on schedule** — the Reviews tab (and an extension notification) tells you when a problem is due for its 7/14/21-day review. Solve it again to advance. Missed reviews stay due.
 
 ### Where is my data?
 

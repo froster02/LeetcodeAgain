@@ -15,6 +15,9 @@ export async function GET() {
 
   return NextResponse.json({
     githubLogin: user?.githubLogin ?? null,
+    emailConfigured: Boolean(process.env.REMINDER_USER_ID === session.user.id &&
+      process.env.CRON_SECRET && process.env.RESEND_API_KEY &&
+      process.env.REMINDER_TO && process.env.REMINDER_FROM),
     repoSyncEnabled: Boolean(user?.githubLogin && user?.githubAccessToken),
   });
 }

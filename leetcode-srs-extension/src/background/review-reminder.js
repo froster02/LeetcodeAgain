@@ -6,11 +6,16 @@ import { STORAGE_KEYS } from "../config/constants.js";
 const NOTIFICATION_ID = "reviewReminder";
 const MAX_TITLES_IN_MESSAGE = 3;
 
-function todayStr() {
-  return new Date().toISOString().split("T")[0];
+let checking;
+export function checkDueReviews() {
+  checking ??= runCheck().finally(() => { checking = undefined; });
+  return checking;
 }
 
-export async function checkDueReviews() {
+async function runCheck() {
+  const local = new Date(Date.now() + 330 * 60000);
+  const today = local.toISOString().slice(0, 10);
+  if (local.getUTCHours() < 9) return;
   const auth = await getAuth();
   if (!auth.apiKey) return;
 
@@ -18,7 +23,8 @@ export async function checkDueReviews() {
   // daily alarm fire.
   const { [STORAGE_KEYS.LAST_REVIEW_NOTIFY]: lastNotify } =
     await chrome.storage.local.get(STORAGE_KEYS.LAST_REVIEW_NOTIFY);
-  if (lastNotify === todayStr()) return;
+  const key = auth.userId + ":" + today;
+  if (lastNotify === key) return;
 
   const res = await apiGet("/api/reviews/due", auth.apiKey);
   if (!res.ok) {
@@ -33,16 +39,15 @@ export async function checkDueReviews() {
   const extra = count > MAX_TITLES_IN_MESSAGE ? ` +${count - MAX_TITLES_IN_MESSAGE} more` : "";
   const clickUrl = count === 1 ? due[0].url : `${API_BASE}/dashboard`;
 
-  await chrome.storage.local.set({
-    [STORAGE_KEYS.REVIEW_CLICK_URL]: clickUrl,
-    [STORAGE_KEYS.LAST_REVIEW_NOTIFY]: todayStr(),
-  });
-
-  chrome.notifications.create(NOTIFICATION_ID, {
+  await chrome.notifications.create(NOTIFICATION_ID, {
     type: "basic",
     iconUrl: "icon128.png",
     title: `${count} LeetCode review${count > 1 ? "s" : ""} due today`,
     message: `Today you need to do: ${titles.join(", ")}${extra}`,
+  });
+  await chrome.storage.local.set({
+    [STORAGE_KEYS.REVIEW_CLICK_URL]: clickUrl,
+    [STORAGE_KEYS.LAST_REVIEW_NOTIFY]: key,
   });
 }
 

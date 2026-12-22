@@ -39,6 +39,11 @@ const buildOptions = {
 
 async function run() {
   copyStaticFiles();
+  const manifest = require("../manifest.json");
+  const origin = new URL(isProd ? PROD_API_BASE : DEV_API_BASE).origin + "/*";
+  manifest.host_permissions.push(origin);
+  manifest.externally_connectable.matches = [origin];
+  fs.writeFileSync(path.join(DIST, "manifest.json"), JSON.stringify(manifest, null, 2));
 
   if (isWatch) {
     const ctx = await esbuild.context(buildOptions);

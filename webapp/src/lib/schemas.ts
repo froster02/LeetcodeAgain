@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const submissionSchema = z.object({
+  submissionId: z.string().regex(/^\d{1,30}$/).optional(),
   problemId: z.string().min(1),
   problemName: z.string().min(1),
   titleSlug: z.string().min(1),

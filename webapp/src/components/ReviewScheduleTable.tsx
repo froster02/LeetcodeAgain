@@ -1,5 +1,6 @@
 "use client";
 
+import { day, DAYS } from "@/lib/schedule";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,11 +24,11 @@ export interface ReviewItem {
   nextReviewAt: string | null;
 }
 
-const INTERVALS = [7, 14, 21];
+const INTERVALS = DAYS;
 const NOTE_MAX = 300;
 
 function fmt(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", month: "short", day: "numeric", year: "numeric" });
 }
 
 function addDays(date: Date, days: number): Date {
@@ -44,9 +45,10 @@ function stageDates(item: ReviewItem): string[] {
   return INTERVALS.map((_, i) => {
     if (i < item.stage) return "Done";
     if (i === item.stage) return fmt(next);
-    let projected = next;
-    for (let k = item.stage + 1; k <= i; k++) projected = addDays(projected, INTERVALS[k]);
-    return fmt(projected);
+    return fmt(new Date(Math.max(
+      +addDays(new Date(item.firstSolvedAt), INTERVALS[i]),
+      +addDays(next, i - item.stage)
+    )));
   });
 }
 
@@ -81,7 +83,8 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
     }
   };
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = day();
+  const showOwner = reviews.some(r => r.owner === "friend");
 
   const startEdit = (r: ReviewItem) => {
     setEditingId(r.id);
@@ -133,7 +136,7 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
             <th className="px-4 py-3 font-medium">2nd Review (+14d)</th>
             <th className="px-4 py-3 font-medium">3rd Review (+21d)</th>
             <th className="px-4 py-3 font-medium">Status</th>
-            <th className="px-4 py-3 font-medium">Owner</th>
+            {showOwner && <th className="px-4 py-3 font-medium">Owner</th>}
             <th className="min-w-56 px-4 py-3 font-medium">Note</th>
           </tr>
         </thead>
@@ -141,7 +144,7 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
           {reviews.map((r) => {
             const dates = stageDates(r);
             const overdue =
-              !r.mastered && r.nextReviewAt !== null && r.nextReviewAt.split("T")[0] < today;
+              !r.mastered && r.nextReviewAt !== null && day(r.nextReviewAt) < today;
             const isEditing = editingId === r.id;
             return (
               <tr
@@ -187,7 +190,7 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
                     <span className="text-xs text-muted-foreground">In progress</span>
                   )}
                 </td>
-                <td className="px-4 py-3">
+                {showOwner && <td className="px-4 py-3">
                   <div
                     role="group"
                     aria-label={`Owner of ${r.problemName}`}
@@ -210,7 +213,7 @@ export function ReviewScheduleTable({ reviews, onNoteSaved, onOwnerChanged }: Pr
                       </button>
                     ))}
                   </div>
-                </td>
+                </td>}
                 <td className="px-4 py-3 align-top">
                   {r.lcNote && (
                     <p

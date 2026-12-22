@@ -3,34 +3,40 @@ import { getAuth, getQueue, setAuth, setQueue } from "../shared/storage.js";
 import { validateSubmission } from "../shared/submission-shape.js";
 import { notify, ACTIONS } from "../shared/messaging.js";
 import {
-  ALARM_NAMES,
   BASE_BACKOFF_MS,
   MAX_BACKOFF_MS,
-  MAX_QUEUE_ATTEMPTS,
-  RETRY_ALARM_DELAY_MIN,
 } from "../config/constants.js";
 
 export function computeBackoffDelay(attempts) {
   return Math.min(2 ** attempts * BASE_BACKOFF_MS, MAX_BACKOFF_MS);
 }
 
+// Serialize storage edits, but allow fresh attempts while a request is in flight.
+let writes = Promise.resolve();
+function editQueue(edit) {
+  const next = writes.then(async () => setQueue(edit(await getQueue())));
+  writes = next.catch(console.error);
+  return next;
+}
+
 export async function enqueueSubmission(payload) {
   const problems = validateSubmission(payload);
   if (problems.length > 0) {
-    console.warn("[LeetTracker02] Rejected invalid submission payload:", problems, payload);
+    console.warn("[LeetTracker02] Rejected invalid submission payload:", problems);
     return;
   }
 
-  const queue = await getQueue();
+  const { userId } = await getAuth();
+  if (!userId) return;
   const item = {
+    userId,
     id: crypto.randomUUID(),
     payload,
     attempts: 0,
     lastAttempt: null,
     createdAt: Date.now(),
   };
-  queue.push(item);
-  await setQueue(queue);
+  await editQueue(queue => [...queue, item]);
   console.log("[LeetTracker02] Enqueued submission:", payload.problemName);
 
   processQueue().catch(console.error);
@@ -57,18 +63,14 @@ async function _processQueueInner() {
     return;
   }
 
-  let queue = await getQueue();
+  const queue = await getQueue();
   if (queue.length === 0) return;
 
   const processedIds = [];
-  let authExpired = false;
 
   for (const item of queue) {
-    if (item.attempts >= MAX_QUEUE_ATTEMPTS) {
-      processedIds.push(item.id);
-      continue;
-    }
-
+    // Never send another account's offline attempts to the current dashboard.
+    if (item.userId !== auth.userId) continue;
     const minDelay = computeBackoffDelay(item.attempts);
     if (item.lastAttempt && Date.now() - item.lastAttempt < minDelay) {
       continue;
@@ -87,9 +89,9 @@ async function _processQueueInner() {
         processedIds.push(item.id);
       } else if (res.status === 401) {
         console.warn("[LeetTracker02] Auth expired during queue processing");
-        await setAuth({ apiKey: null, userId: null, expiresAt: null });
+        await setAuth({ apiKey: null, userId: auth.userId, expiresAt: null });
         notify({ action: ACTIONS.AUTH_EXPIRED });
-        authExpired = true;
+
         break; // stop processing; save queue state below before returning
       } else {
         item.attempts++;
@@ -103,13 +105,7 @@ async function _processQueueInner() {
     }
   }
 
-  // Always persist queue mutations (attempt counts, removals) before returning
-  const updated = queue.filter((q) => !processedIds.includes(q.id));
-  await setQueue(updated);
-
-  if (authExpired) return;
-
-  if (updated.length > 0) {
-    chrome.alarms.create(ALARM_NAMES.PROCESS_QUEUE, { delayInMinutes: RETRY_ALARM_DELAY_MIN });
-  }
+  const changes = new Map(queue.map(item => [item.id, item]));
+  await editQueue(latest => latest.filter(item => !processedIds.includes(item.id))
+    .map(item => changes.get(item.id) ?? item));
 }

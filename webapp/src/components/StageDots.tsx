@@ -26,7 +26,7 @@ export function StageDots({
             <span
               key={i}
               className="inline-block h-2 w-2 rounded-full bg-green-500"
-              title={`Stage ${i}: Completed`}
+              title={`Review ${i + 1}: Completed`}
             />
           ))}
         </div>
@@ -54,14 +54,14 @@ export function StageDots({
                 isCurrent && "bg-primary ring-2 ring-primary/30",
                 !isDone && !isCurrent && "border border-muted-foreground/40 bg-transparent"
               )}
-              title={`Stage ${i}: ${STAGE_LABELS[i]} (${isDone ? "Done" : isCurrent ? "Current" : "Pending"})`}
+              title={`Review ${i + 1}: ${STAGE_LABELS[i]} (${isDone ? "Done" : isCurrent ? "Current" : "Pending"})`}
             />
           );
         })}
       </div>
       {showLabels && (
         <span className="text-xs text-muted-foreground">
-          Stage {stage} ({STAGE_LABELS[Math.min(stage, 2)]})
+          Review {stage + 1} of 3
         </span>
       )}
     </div>

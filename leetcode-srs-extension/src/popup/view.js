@@ -48,7 +48,7 @@ function renderSync(state, els) {
     els.progressText.textContent = total > 0 ? `Synced ${current} / ${total}` : "Reading submission history...";
   } else if (status === SyncStatus.DONE) {
     els.progressFill.style.width = "100%";
-    els.progressText.textContent = total > 0 ? `Sync complete — ${total} problems synced.` : "No new submissions to sync.";
+    els.progressText.textContent = total > 0 ? `Sync complete — ${total} attempts synced.` : "No new submissions to sync.";
   } else if (status === SyncStatus.ERROR) {
     els.progressFill.style.width = "0%";
   }

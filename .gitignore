@@ -13,3 +13,5 @@ webapp/.next/
 webapp/.git.bak/
 .env.local
 .env*.local
+.vercel
+.env*
