@@ -1,14 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/crypto";
+import { commitFiles, type RepoFile } from "@/lib/github-repo";
 
-// Commits accepted LeetCode solutions to the user's own GitHub repo
-// (github.com/{login}/leettracker02). GitHub is the user-owned home for
-// solutions; Postgres remains the query index for the dashboard. Every
-// function here is best-effort: callers fire-and-forget and a GitHub failure
-// must never block submission ingest.
+// Backs up accepted LeetCode solutions to the user's own GitHub repo
+// (github.com/{login}/leettracker02). Postgres is the source: each backup
+// writes the newest accepted solution per problem and language, so running it
+// again is safe and fills in anything an earlier run missed. Call it inside
+// `after()` so the server stays up until it ends. It logs failures and never
+// throws, because GitHub must not block submission ingest.
 
 const REPO_NAME = "leettracker02";
-const API = "https://api.github.com";
 
 const LANG_EXT: Record<string, string> = {
   python: "py",
@@ -44,7 +45,7 @@ function extFor(language: string): string {
   return LANG_EXT[language.toLowerCase()] ?? "txt";
 }
 
-interface SubmissionForSync {
+interface SolutionRow {
   problemName: string;
   titleSlug: string;
   difficulty: string;
@@ -56,72 +57,7 @@ interface SubmissionForSync {
   submittedAt: Date;
 }
 
-async function gh(
-  token: string,
-  method: string,
-  path: string,
-  body?: unknown
-): Promise<Response> {
-  return fetch(`${API}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-}
-
-async function ensureRepo(token: string, login: string): Promise<boolean> {
-  const res = await gh(token, "GET", `/repos/${login}/${REPO_NAME}`);
-  if (res.ok) return true;
-  if (res.status !== 404) return false;
-  const create = await gh(token, "POST", "/user/repos", {
-    name: REPO_NAME,
-    description:
-      "My LeetCode solutions, auto-committed by LeetcodeAgain 🚀",
-    private: true,
-    auto_init: true,
-  });
-  return create.ok;
-}
-
-// PUT a file, updating in place when it already exists (contents API needs
-// the current blob sha for updates).
-async function putFile(
-  token: string,
-  login: string,
-  path: string,
-  content: string,
-  message: string
-): Promise<void> {
-  const encodedPath = path
-    .split("/")
-    .map((seg) => encodeURIComponent(seg))
-    .join("/");
-  const url = `/repos/${login}/${REPO_NAME}/contents/${encodedPath}`;
-
-  let sha: string | undefined;
-  const existing = await gh(token, "GET", url);
-  if (existing.ok) {
-    const json = (await existing.json()) as { sha?: string };
-    sha = json.sha;
-  }
-
-  const res = await gh(token, "PUT", url, {
-    message,
-    content: Buffer.from(content, "utf8").toString("base64"),
-    ...(sha ? { sha } : {}),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`GitHub PUT ${path} failed (${res.status}): ${text.slice(0, 200)}`);
-  }
-}
-
-function metadataReadme(sub: SubmissionForSync): string {
+function metadataReadme(sub: SolutionRow): string {
   const date = sub.submittedAt.toISOString().split("T")[0];
   return [
     `# ${sub.problemName}`,
@@ -140,61 +76,52 @@ function metadataReadme(sub: SubmissionForSync): string {
   ].join("\n");
 }
 
-// Commit one accepted solution (solution file + metadata README) to the
-// user's repo. Silently no-ops when the user has no stored token or the
-// submission carries no code.
-export async function commitSolutionToGitHub(
-  userId: string,
-  sub: SubmissionForSync
-): Promise<void> {
-  try {
-    if (!sub.code) return;
+async function solutionFiles(userId: string, titleSlugs: string[]): Promise<RepoFile[]> {
+  const rows: SolutionRow[] = await prisma.submission.findMany({
+    where: { userId, titleSlug: { in: titleSlugs }, status: "Accepted", code: { not: null } },
+    orderBy: { submittedAt: "desc" },
+    select: {
+      problemName: true, titleSlug: true, difficulty: true, language: true, runtime: true,
+      memory: true, code: true, url: true, submittedAt: true,
+    },
+  });
 
+  // Newest first, so the first row seen for a path is the one to keep.
+  const newest = new Map<string, SolutionRow>();
+  const files = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.code) continue;
+    if (!newest.has(row.titleSlug)) newest.set(row.titleSlug, row);
+    const dir = `${newest.get(row.titleSlug)!.difficulty}/${row.titleSlug}`;
+    const path = `${dir}/solution.${extFor(row.language)}`;
+    if (!files.has(path)) files.set(path, row.code);
+  }
+  for (const row of newest.values()) {
+    files.set(`${row.difficulty}/${row.titleSlug}/README.md`, metadataReadme(row));
+  }
+  return [...files].map(([path, content]) => ({ path, content }));
+}
+
+export async function backUpSolutions(userId: string, titleSlugs: string[], message: string): Promise<void> {
+  try {
+    if (!titleSlugs.length) return;
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { githubLogin: true, githubAccessToken: true },
     });
     if (!user?.githubLogin || !user.githubAccessToken) return;
-
     const token = await decrypt(user.githubAccessToken);
     if (!token) return;
 
-    if (!(await ensureRepo(token, user.githubLogin))) return;
-
-    const dir = `${sub.difficulty}/${sub.titleSlug}`;
-    const message = `Add solution: ${sub.problemName} (Accepted${
-      sub.runtime != null ? `, ${sub.runtime} ms` : ""
-    })`;
-
-    await putFile(
-      token,
-      user.githubLogin,
-      `${dir}/solution.${extFor(sub.language)}`,
-      sub.code,
-      message
-    );
-    await putFile(
-      token,
-      user.githubLogin,
-      `${dir}/README.md`,
-      metadataReadme(sub),
-      `Update metadata: ${sub.problemName}`
+    await commitFiles(
+      {
+        token, login: user.githubLogin, repo: REPO_NAME,
+        description: "My LeetCode solutions, auto-committed by LeetcodeAgain 🚀",
+      },
+      message,
+      () => solutionFiles(userId, titleSlugs),
     );
   } catch (error) {
-    console.error("[github-sync] commit failed:", error);
-  }
-}
-
-// Bulk variant used by history sync: commits sequentially with a small
-// concurrency to stay well inside GitHub secondary rate limits.
-export async function commitManyToGitHub(
-  userId: string,
-  subs: SubmissionForSync[]
-): Promise<void> {
-  const CONCURRENCY = 3;
-  for (let i = 0; i < subs.length; i += CONCURRENCY) {
-    await Promise.all(
-      subs.slice(i, i + CONCURRENCY).map((s) => commitSolutionToGitHub(userId, s))
-    );
+    console.error(`[github-sync] backup failed for ${titleSlugs.length} problem(s):`, error);
   }
 }

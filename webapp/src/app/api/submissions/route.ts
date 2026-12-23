@@ -1,11 +1,11 @@
 import type { Prisma } from "@prisma/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { submissionSchema } from "@/lib/schemas";
 import { recalculateUserStats } from "@/lib/stats";
 import { attemptId } from "@/lib/schedule";
 import { recalculateReviewsFromHistory } from "@/lib/reviews";
-import { commitSolutionToGitHub } from "@/lib/github-sync";
+import { backUpSolutions } from "@/lib/github-sync";
 import { rateLimitResponse } from "@/lib/rate-limit";
 import { getUserIdFromRequest } from "@/lib/request-auth";
 
@@ -76,17 +76,8 @@ export async function POST(request: Request) {
     if (!submission) return NextResponse.json({ success: true, duplicate: true });
 
     if (data.status === "Accepted") {
-      commitSolutionToGitHub(userId, {
-        problemName: data.problemName,
-        titleSlug: data.titleSlug,
-        difficulty: data.difficulty,
-        language: data.language,
-        runtime: data.runtime ?? null,
-        memory: data.memory ?? null,
-        code: data.code ?? null,
-        url: data.url,
-        submittedAt,
-      }).catch(console.error);
+      const speed = data.runtime != null ? `, ${data.runtime} ms` : "";
+      after(() => backUpSolutions(userId, [data.titleSlug], `Add solution: ${data.problemName} (Accepted${speed})`));
     }
 
     return NextResponse.json({ success: true, id: submission.id });
