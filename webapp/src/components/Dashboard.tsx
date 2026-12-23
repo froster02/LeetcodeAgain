@@ -4,10 +4,12 @@ import { useState, type KeyboardEvent } from "react";
 import { HistoryTable } from "@/components/HistoryTable";
 import { Navbar, type NavUser } from "@/components/Navbar";
 import { OverviewPanel } from "@/components/OverviewPanel";
+import { QuestPanel } from "@/components/quest/QuestPanel";
 import { ReviewsPanel } from "@/components/ReviewsPanel";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  { key: "quest", label: "Quest" },
   { key: "reviews", label: "Reviews" },
   { key: "overview", label: "Overview" },
   { key: "history", label: "History" },
@@ -16,8 +18,8 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 export function Dashboard({ user }: { user: NavUser }) {
-  const [tab, setTab] = useState<TabKey>("reviews");
-  const [visited, setVisited] = useState<Set<TabKey>>(new Set(["reviews"]));
+  const [tab, setTab] = useState<TabKey>("quest");
+  const [visited, setVisited] = useState<Set<TabKey>>(new Set(["quest", "reviews"]));
   const [dueCount, setDueCount] = useState(0);
 
   const selectTab = (key: TabKey) => {
@@ -77,6 +79,7 @@ export function Dashboard({ user }: { user: NavUser }) {
         </div>
       </div>
       <main className="page pt-10 pb-24">
+        <div {...panel("quest")}><QuestPanel /></div>
         <div {...panel("reviews")}><ReviewsPanel onDue={setDueCount} /></div>
         <div {...panel("overview")}>
           {visited.has("overview") && <OverviewPanel dueCount={dueCount} onGoToReviews={() => selectTab("reviews")} />}

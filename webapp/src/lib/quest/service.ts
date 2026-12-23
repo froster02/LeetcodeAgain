@@ -379,14 +379,17 @@ export async function swapItem(userId: string, itemId: string) {
   const d = await load(userId);
   await reconcile(d);
   const run = todaysRun(d);
-  const item = run && liveItems(run).find((i) => i.id === itemId);
+  const item = run?.items.find((i) => i.id === itemId);
+  if (item?.swappedAt) return; // A repeat of a swap that already happened.
   if (!run || !item || item.finishedAt) throw new QuestError("That problem is no longer in today’s quest.");
   const pick = pickOne(item.role as Role, pickContext(d, d.today), new Set(run.items.map((i) => i.slug)));
   if (!pick) throw new QuestError("There’s nothing else to swap in today.");
-  const swapped = await prisma.questItem.updateMany({ where: { id: item.id, swappedAt: null }, data: { swappedAt: new Date() } });
-  if (!swapped.count) return; // A second click on the same item.
-  await prisma.questItem.create({ data: { runId: run.id, slug: pick.slug, role: pick.role, position: item.position } });
-  await prisma.questRun.update({ where: { id: run.id }, data: { data: { reasons: { ...runData(run).reasons, [pick.slug]: pick.reason } } } });
+  await prisma.$transaction(async (tx) => {
+    const swapped = await tx.questItem.updateMany({ where: { id: item.id, swappedAt: null }, data: { swappedAt: new Date() } });
+    if (!swapped.count) return; // Another request got here first.
+    await tx.questItem.create({ data: { runId: run.id, slug: pick.slug, role: pick.role, position: item.position } });
+    await tx.questRun.update({ where: { id: run.id }, data: { data: { reasons: { ...runData(run).reasons, [pick.slug]: pick.reason } } } });
+  });
 }
 
 // Extra practice sits beside the review schedule and never changes it.

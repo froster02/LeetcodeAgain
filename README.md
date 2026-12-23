@@ -14,6 +14,18 @@ Use **Import past submissions → Sync history** for missed attempts. GitHub rep
 
 **Upgrading?** Replace the files in your existing unpacked folder and click **Reload** on the extension card. Keep only one copy enabled.
 
+## DSA Quest
+
+The dashboard opens on **Quest**, which picks what to practice today so you can start in one click.
+
+- **Daily quest:** choose 5, 15, 30 or 60 minutes. It mixes due reviews with new problems from your weaker topics, and eases you back in after a break.
+- **XP and levels:** accepted solutions earn XP once per problem, and past solves count. Problems solved before Quest arrived keep their 7, 14 and 21 day reviews.
+- **Weekly boss battle and mock interview:** timed problems you haven't solved yet.
+- **Quick practice:** flashcards, pattern guessing, broken Java or C++ code and a problem roulette.
+- **Progress:** topic mastery, an interview checklist, achievements and titles.
+
+XP for LeetCode problems needs the extension running, or a later history sync.
+
 ## Architecture
 
 ```mermaid

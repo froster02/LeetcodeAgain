@@ -91,7 +91,9 @@ test("quest progress on a real database", options, async (t) => {
     const after = await getQuest(userId);
     assert.equal(after.daily.items.length, 2);
     assert.ok(!after.daily.items.some((i) => i.slug === open.slug));
-    await assert.rejects(swapItem(userId, open.id));
+    await swapItem(userId, open.id); // Repeating it changes nothing.
+    assert.deepEqual((await getQuest(userId)).daily.items, after.daily.items);
+    await assert.rejects(swapItem(userId, "not-an-item"));
   });
 
   await t.test("a full round pays once a day, and a short or made-up one is refused", async () => {
