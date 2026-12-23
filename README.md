@@ -1,6 +1,6 @@
 # LeetcodeAgain
 
-Track LeetCode submissions automatically and review each problem **7, 14 and 21 days after your first accepted solution**. Missed reviews stay on your dashboard until you solve them.
+Track LeetCode submissions automatically and review each problem **1, 3, 7, 14 and 30 days after your first accepted solution**. Missed reviews stay on your dashboard until you solve them.
 
 [Open dashboard](https://leetcodeagain.vercel.app/dashboard) · [Run locally on macOS, Windows or Linux](LOCAL-SETUP.md)
 

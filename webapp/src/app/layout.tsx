@@ -14,7 +14,7 @@ const atkinson = Atkinson_Hyperlegible_Next({
 
 export const metadata: Metadata = {
   title: { default: "LeetcodeAgain", template: "%s, LeetcodeAgain" },
-  description: "Solve a LeetCode problem once, then again on days 7, 14 and 21. LeetcodeAgain keeps the dates for you.",
+  description: "A daily LeetCode quest, with every solved problem brought back after 1, 3, 7, 14 and 30 days.",
 };
 
 export default function RootLayout({

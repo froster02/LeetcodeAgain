@@ -22,7 +22,7 @@ export default async function Home() {
       <main className="page pt-14 pb-24 sm:pt-20">
         <h1 className="max-w-3xl text-5xl leading-[1.05] sm:text-7xl">Solve it once. Then solve it again.</h1>
         <p className="mt-6 max-w-2xl text-xl leading-relaxed text-muted-foreground">
-          LeetcodeAgain tracks your LeetCode solutions and brings each problem back after 7, 14 and 21 days, so you still know it at the interview.
+          LeetcodeAgain tracks your LeetCode solutions and brings each problem back after 1, 3, 7, 14 and 30 days, so you still know it at the interview.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <GitHubSignIn />

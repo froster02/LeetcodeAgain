@@ -23,7 +23,7 @@ test("email requires authentication, skips empty days and sends a scoped digest"
   };
   await GET(request);
   assert.equal(calls.length,0);
-  due = [{stage:1,problemName:"Two Sum",titleSlug:"two-sum"}];
+  due = [{stage:1,problemName:"Two Sum",titleSlug:"two-sum",firstSolvedAt:new Date("2026-01-01")}];
   await GET(request);
   await GET(request);
   assert.equal(calls[0].headers["Idempotency-Key"],calls[1].headers["Idempotency-Key"]);

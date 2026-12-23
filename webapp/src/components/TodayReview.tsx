@@ -7,9 +7,10 @@ import { Difficulty } from "@/components/Difficulty";
 import { NoteEditor } from "@/components/NoteEditor";
 import { EXTENSION_URL } from "@/lib/links";
 import { ReviewTrack } from "@/components/ReviewTrack";
+import { QUEST_DAYS, scheduleDays } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import {
-  afterSolving, DAILY_GOAL, daysLate, dueReviews, finishedToday, plural, shortDate, type ReviewItem,
+  afterSolving, DAILY_GOAL, dayList, daysLate, dueReviews, finishedToday, plural, shortDate, type ReviewItem,
 } from "@/lib/review-view";
 
 interface Props {
@@ -143,7 +144,7 @@ export function TodayReview({ reviews, checkedAt, checking, onCheck, onNoteSaved
               ? `Next up is ${upcoming.problemName} on ${shortDate(upcoming.nextReviewAt!)}.`
               : reviews.length
                 ? "Every problem here is mastered. Solve a new one on LeetCode to start another cycle."
-                : "Connect the Chrome extension, then get a solution accepted on LeetCode. It comes back here after 7, 14 and 21 days."}
+                : `Connect the Chrome extension, then get a solution accepted on LeetCode. It comes back here after ${dayList(QUEST_DAYS)} days.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             {!reviews.length && <a className={buttonVariants({ variant: "mark" })} href={EXTENSION_URL}>Download extension</a>}
@@ -217,6 +218,7 @@ function ProblemPanel({ ref, item, finished, waiting, checkedAt, checking, onChe
   const [editing, setEditing] = useState(false);
   const hasNotes = Boolean(item.note || item.lcNote);
   const outcome = finished ? null : afterSolving(item);
+  const days = scheduleDays(item.firstSolvedAt);
 
   return (
     <article ref={ref} aria-labelledby="problem-heading" className="focus-panel scroll-mt-20 rounded-xl p-5 sm:p-8 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -224,7 +226,7 @@ function ProblemPanel({ ref, item, finished, waiting, checkedAt, checking, onChe
       <p className="mt-2 flex flex-wrap gap-x-4 text-focus-muted">
         <Difficulty value={item.difficulty} />
         <span>
-          {item.mastered ? "All three reviews done" : finished ? `Review ${item.stage} of 3 done` : `Review ${item.stage + 1} of 3, ${lateText(item).toLowerCase()}`}
+          {item.mastered ? "All reviews done" : finished ? `Review ${item.stage} of ${days.length} done` : `Review ${item.stage + 1} of ${days.length}, ${lateText(item).toLowerCase()}`}
         </span>
       </p>
 
@@ -233,7 +235,7 @@ function ProblemPanel({ ref, item, finished, waiting, checkedAt, checking, onChe
       <p aria-live="polite" className="mt-5 text-lg">
         {finished
           ? item.mastered
-            ? "Mastered. You solved this on days 7, 14 and 21, so it won’t come back."
+            ? `Mastered. You finished its reviews for days ${dayList(days)}, so it won’t come back.`
             : `Nice work. This one comes back on ${shortDate(item.nextReviewAt!)}.`
           : outcome?.mastered
             ? "Try it from memory. Solve it today and it’s mastered."
