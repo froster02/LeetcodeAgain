@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { day, endOfToday, DAYS } from "@/lib/schedule";
+import { day, endOfToday, scheduleDays } from "@/lib/schedule";
 
 export async function GET(request: Request) {
   const { CRON_SECRET, RESEND_API_KEY, REMINDER_FROM, REMINDER_TO, REMINDER_USER_ID } = process.env;
@@ -16,14 +16,14 @@ export async function GET(request: Request) {
   const due = await prisma.problemReview.findMany({
     where: { userId: user.id, owner: "me", mastered: false, nextReviewAt: { lte: endOfToday() } },
     orderBy: [{ nextReviewAt: "asc" }, { titleSlug: "asc" }],
-    select: { problemName: true, titleSlug: true, stage: true },
+    select: { problemName: true, titleSlug: true, stage: true, firstSolvedAt: true },
   });
   if (!due.length) return Response.json({ sent: false, count: 0 });
   const dashboard = new URL("/dashboard", process.env.NEXTAUTH_URL || process.env.AUTH_URL ||
     "https://leetcodeagain.vercel.app");
   const text = [
     "Start with the oldest review. Try it from memory before opening your notes.",
-    ...due.slice(0, 3).map(r => "Day " + DAYS[r.stage] + " · " + r.problemName +
+    ...due.slice(0, 3).map(r => "Day " + scheduleDays(r.firstSolvedAt)[r.stage] + " · " + r.problemName +
       "\nhttps://leetcode.com/problems/" + encodeURIComponent(r.titleSlug) + "/"),
     "All reviews · " + dashboard,
   ].join("\n\n");

@@ -23,6 +23,11 @@ model User {
   apiKeys       ApiKey[]
   contestParticipations ContestParticipation[]
   problemReviews ProblemReview[]
+  questProfile  QuestProfile?
+  xpEvents      XpEvent[]
+  questRuns     QuestRun[]
+  achievements  Achievement[]
+  practiceResults PracticeResult[]
 
   @@map("users")
 }
@@ -53,8 +58,9 @@ model Submission {
 }
 
 // Spaced-repetition state: one row per (user, problem). stage = reviews
-// completed (days 7, 14 and 21 from first solve); finishing the stage-2
-// review sets mastered and clears nextReviewAt.
+// completed, on the days scheduleDays() gives for firstSolvedAt; finishing the
+// last one sets mastered and clears nextReviewAt. confidence and practiceAt are
+// the user's own marks for DSA Quest and never change nextReviewAt.
 model ProblemReview {
   id            String    @id @default(cuid())
   userId        String    @map("user_id")
@@ -71,6 +77,9 @@ model ProblemReview {
   firstSolvedAt DateTime  @map("first_solved_at")
   lastSolvedAt  DateTime  @map("last_solved_at")
   nextReviewAt  DateTime? @map("next_review_at")
+  confidence    String?   // "confident" | "revise" | "struggling"
+  confidenceAt  DateTime? @map("confidence_at")
+  practiceAt    DateTime? @map("practice_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
 
@@ -142,4 +151,97 @@ model ContestParticipation {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("contest_participations")
+}
+
+// DSA Quest. Every progress number is derived from submissions, practice
+// results and the XP ledger; see src/lib/quest/service.ts.
+model QuestProfile {
+  userId    String   @id @map("user_id")
+  minutes   Int      @default(30) // 5 | 15 | 30 | 60
+  language  String   @default("java") // "java" | "cpp", for debug snippets
+  sound     Boolean  @default(false)
+  title     String?  // achievement key whose title is shown
+  startedAt DateTime @default(now()) @map("started_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("quest_profiles")
+}
+
+// XP ledger. The unique key names the thing that earned it (solve:two-sum),
+// so the same work can never pay twice.
+model XpEvent {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  key       String
+  kind      String   // solve | revision | nohint | practice | boss | clock
+  amount    Int
+  titleSlug String?  @map("title_slug")
+  day       String   // India calendar day, YYYY-MM-DD
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("xp_events")
+}
+
+model QuestRun {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  kind       String    // daily | boss | mock
+  period     String    // day, Monday of the week, or a random id for mocks
+  startedAt  DateTime  @default(now()) @map("started_at")
+  deadline   DateTime?
+  finishedAt DateTime? @map("finished_at")
+  data       Json?
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items QuestItem[]
+
+  @@unique([userId, kind, period])
+  @@map("quest_runs")
+}
+
+model QuestItem {
+  id         String    @id @default(cuid())
+  runId      String    @map("run_id")
+  slug       String    // LeetCode slug, or "cards" for a quick round
+  role       String    // revise | familiar | easy | medium | hard | cards
+  position   Int
+  finishedAt DateTime? @map("finished_at")
+  swappedAt  DateTime? @map("swapped_at")
+
+  run QuestRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, slug])
+  @@map("quest_items")
+}
+
+model Achievement {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  key        String
+  unlockedAt DateTime  @default(now()) @map("unlocked_at")
+  seenAt     DateTime? @map("seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("achievements")
+}
+
+model PracticeResult {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  mode      String   // cards | pattern | debug | warmup
+  card      String
+  correct   Boolean
+  day       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, day])
+  @@map("practice_results")
 }

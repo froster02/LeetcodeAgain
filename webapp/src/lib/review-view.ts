@@ -1,6 +1,6 @@
 // Read-only helpers for showing the review schedule. The rules themselves live
 // in ./schedule; nothing here changes when a problem is due.
-import { applyAccepted, day, DAYS } from "./schedule";
+import { applyAccepted, day, minimumGap, scheduleDays } from "./schedule";
 
 const DAY_MS = 86400000;
 
@@ -69,16 +69,22 @@ export interface Stop {
 // Finished stops have no stored date. Later stops assume each review is done
 // exactly on its due date.
 export function reviewStops(item: ReviewItem): Stop[] {
-  return DAYS.map((d, i) => {
+  const days = scheduleDays(item.firstSolvedAt);
+  let expected = 0;
+  return days.map((d, i) => {
     if (item.mastered || !item.nextReviewAt || i < item.stage) return { day: d, state: "done", date: null };
-    const next = Date.parse(item.nextReviewAt);
-    if (i === item.stage) return { day: d, state: "next", date: new Date(next) };
-    return {
-      day: d,
-      state: "later",
-      date: new Date(Math.max(Date.parse(item.firstSolvedAt) + d * DAY_MS, next + (i - item.stage) * DAY_MS)),
-    };
+    if (i === item.stage) {
+      expected = Date.parse(item.nextReviewAt);
+      return { day: d, state: "next", date: new Date(expected) };
+    }
+    expected = Math.max(Date.parse(item.firstSolvedAt) + d * DAY_MS, expected + minimumGap(days, i) * DAY_MS);
+    return { day: d, state: "later", date: new Date(expected) };
   });
+}
+
+// "7, 14 and 21" for the schedule this problem follows.
+export function dayList(days: readonly number[]) {
+  return `${days.slice(0, -1).join(", ")} and ${days.at(-1)}`;
 }
 
 export function shortDate(value: Date | string) {

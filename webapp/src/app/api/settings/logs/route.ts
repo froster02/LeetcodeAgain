@@ -6,13 +6,17 @@ import { day } from "@/lib/schedule";
 export async function GET() {
   const userId = (await auth())?.user?.id;
   if (!userId) return new Response(null, { status: 401 });
-  const reviews = await prisma.problemReview.findMany({ where: { userId } });
+  const where = { userId };
+  const [reviews, profile, xp, runs, achievements, practice] = await Promise.all([
+    prisma.problemReview.findMany({ where }), prisma.questProfile.findUnique({ where }), prisma.xpEvent.findMany({ where }),
+    prisma.questRun.findMany({ where, include: { items: true } }), prisma.achievement.findMany({ where }), prisma.practiceResult.findMany({ where }),
+  ]);
   // Stream code in batches so large histories don't need to fit in memory.
   const stream = new ReadableStream({
     async start(controller) {
       const encoder = new TextEncoder();
       const write = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-      write('{"reviews":' + JSON.stringify(reviews) + ',"submissions":[');
+      write('{"reviews":' + JSON.stringify(reviews) + ',"quest":' + JSON.stringify({ profile, xp, runs, achievements, practice }) + ',"submissions":[');
       let cursor: string | undefined;
       for (;;) {
         const rows = await prisma.submission.findMany({

@@ -191,7 +191,34 @@
   color: var(--card-foreground);
 }
 
+/* One burst when the daily quest is complete, then nothing left on screen. */
+.quest-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.quest-burst i {
+  position: absolute;
+  top: 5rem;
+  left: 7rem;
+  width: 0.5rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  background: var(--mark);
+  opacity: 0;
+  animation: quest-burst 1.4s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+  --turn: calc(var(--i) * 20deg);
+}
+.quest-burst i:nth-child(3n) { background: var(--focus-foreground); }
+.quest-burst i:nth-child(even) { animation-delay: 0.08s; }
+@keyframes quest-burst {
+  0% { opacity: 1; transform: rotate(var(--turn)) translateY(0) scale(0.4); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--turn)) translateY(-17rem) rotate(200deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .quest-burst { display: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;

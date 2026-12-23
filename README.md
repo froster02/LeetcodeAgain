@@ -1,6 +1,6 @@
 # LeetcodeAgain
 
-Track LeetCode submissions automatically and review each problem **7, 14 and 21 days after your first accepted solution**. Missed reviews stay on your dashboard until you solve them.
+Track LeetCode submissions automatically and review each problem **1, 3, 7, 14 and 30 days after your first accepted solution**. Missed reviews stay on your dashboard until you solve them.
 
 [Open dashboard](https://leetcodeagain.vercel.app/dashboard) · [Run locally on macOS, Windows or Linux](LOCAL-SETUP.md)
 
@@ -13,6 +13,18 @@ Track LeetCode submissions automatically and review each problem **7, 14 and 21 
 Use **Import past submissions → Sync history** for missed attempts. GitHub repository access lets the app back up accepted solutions to `leettracker02`.
 
 **Upgrading?** Replace the files in your existing unpacked folder and click **Reload** on the extension card. Keep only one copy enabled.
+
+## DSA Quest
+
+The dashboard opens on **Quest**, which picks what to practice today so you can start in one click.
+
+- **Daily quest:** choose 5, 15, 30 or 60 minutes. It mixes due reviews with new problems from your weaker topics, and eases you back in after a break.
+- **XP and levels:** accepted solutions earn XP once per problem, and past solves count. Problems solved before Quest arrived keep their 7, 14 and 21 day reviews.
+- **Weekly boss battle and mock interview:** timed problems you haven't solved yet.
+- **Quick practice:** flashcards, pattern guessing, broken Java or C++ code and a problem roulette.
+- **Progress:** topic mastery, an interview checklist, achievements and titles.
+
+XP for LeetCode problems needs the extension running, or a later history sync.
 
 ## Architecture
 
