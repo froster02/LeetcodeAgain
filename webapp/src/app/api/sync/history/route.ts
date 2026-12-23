@@ -1,9 +1,9 @@
 import { attemptId } from "@/lib/schedule";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recalculateUserStats } from "@/lib/stats";
 import { recalculateReviewsFromHistory } from "@/lib/reviews";
-import { commitManyToGitHub } from "@/lib/github-sync";
+import { backUpSolutions } from "@/lib/github-sync";
 import { rateLimitResponse } from "@/lib/rate-limit";
 import { getUserIdFromRequest } from "@/lib/request-auth";
 import { z } from "zod";
@@ -115,24 +115,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // Commit newly-synced accepted solutions to the user's GitHub repo.
-    // Fire-and-forget: repo sync must never fail the sync response.
-    const toCommit = toCreate
-      .filter((item) => item.status === "Accepted" && item.code)
-      .map((item) => ({
-        problemName: item.problemName,
-        titleSlug: item.titleSlug,
-        difficulty: item.difficulty,
-        language: item.language,
-        runtime: null,
-        memory: null,
-        code: item.code ?? null,
-        url: item.url ?? `https://leetcode.com/problems/${item.titleSlug}/`,
-        submittedAt: item.submittedAt ? new Date(item.submittedAt) : new Date(),
-      }));
-    if (toCommit.length > 0) {
-      commitManyToGitHub(userId, toCommit).catch(console.error);
-    }
+    // Back up every accepted problem in this batch, not only new attempts, so
+    // syncing a date range again fills in solutions an earlier backup missed.
+    const accepted = [...new Set(items.filter((i) => i.status === "Accepted").map((i) => i.titleSlug))];
+    after(() => backUpSolutions(
+      userId, accepted, `Sync ${accepted.length} ${accepted.length === 1 ? "solution" : "solutions"} from LeetCode history`,
+    ));
 
     return NextResponse.json({
       success: true,
